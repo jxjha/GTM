@@ -134,6 +134,14 @@ describe('lifetime and daily files for the same posts', () => {
     expect(dataset.metrics.reduce((a, m) => a + m.video_views, 0)).toBe(dailyViews);
     expect(dataset.metrics.reduce((a, m) => a + m.likes, 0)).toBeGreaterThan(0);
   });
+  it('a day that only has daily views does not claim to have likes (so rates show n/a, not 0)', async () => {
+    const { dataset } = buildDataset(await load('youtube-studio-export.zip'));
+    const viewsOnly = dataset.metrics.filter((m) => m.likes === 0 && m.engagements === 0 && m.video_views > 0);
+    expect(viewsOnly.length).toBeGreaterThan(0);
+    expect(viewsOnly.every((m) => m.avail && !m.avail.includes('engagements') && m.avail.includes('video_views'))).toBe(true);
+    const publishDays = dataset.metrics.filter((m) => m.likes > 0);
+    expect(publishDays.every((m) => m.avail?.includes('engagements') && m.avail.includes('impressions'))).toBe(true);
+  });
   it('Facebook titles come from the description when the Title column is empty', async () => {
     const { dataset } = await imp('meta-business-suite-facebook.csv');
     expect(dataset.content.every((c) => !/^Facebook post/.test(c.title))).toBe(true);

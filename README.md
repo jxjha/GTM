@@ -16,20 +16,37 @@ The interface is the approved clickable prototype, ported 1:1 (three panels, sav
 
 ## What you can import
 
-CSV or Excel. Each file or sheet is matched by its column names:
+The files each platform gives you, as they come. Several at once is fine; each file (and each sheet or zip entry) is matched by its column names, in any order, with banner rows, totals rows, UTF-16, semicolons, EU decimals and German/French Meta Ads headers handled.
 
-| Source | Shape | Notes |
+| Platform | Export | What is read |
 | --- | --- | --- |
-| Instagram, LinkedIn, YouTube, Meta Ads exports | one row per post per day | the platform's own field names |
-| Unified sheets, post mapping, competitors, leads | see `public/sample/mock-data.xlsx` | |
-| X (Twitter) posts, as in Bright Data's public samples | one row per post | views = impressions; account names are not imported |
-| Instagram / Facebook / TikTok **comment** exports (same samples) | one row per comment | rolled up to one post per `post_id`; no impressions, so rates show 0 (comments and likes work) |
+| Instagram, Facebook | Meta Business Suite → Insights → Content → Export (CSV) | lifetime per post: views (used as impressions), reach, likes, comments, shares, saves, link clicks, publish time, caption |
+| LinkedIn company page | Page analytics → Posts → Export (.xls) | per post incl. Sponsored → paid; the Metrics sheet (account totals) is skipped |
+| LinkedIn personal profile | Analytics → Export (.xlsx) | TOP POSTS sheet (impressions, engagements); summary sheets skipped |
+| LinkedIn Campaign Manager | Campaign performance, daily (CSV, UTF-16) | paid, per campaign per day: impressions, clicks, reactions, spend, conversions |
+| YouTube Studio | Advanced mode → Export current view (.zip) | Table data (lifetime likes, comments, shares) + Chart data (daily views); views are not double counted |
+| TikTok | TikTok Studio → Download data (`Video Posts.csv`) | per video incl. year-less dates; account-level files skipped |
+| X | analytics.x.com export, and the older Tweet activity export | per post: impressions, engagements, likes, replies, reposts + quotes, clicks |
+| Meta Ads Manager | Reports → Export, Day breakdown (CSV/xlsx, any language) | paid per ad per day: impressions, reach, clicks, spend, results |
+| GA4 | Pages and screens → Download (CSV) | per page: views (as impressions), users (as reach), key events |
+| Unified sheets, competitors, leads | see `public/sample/mock-data.xlsx` | |
+| Bright Data samples | X posts; Instagram/Facebook/TikTok comment exports | comments rolled up per post; no impressions, so rates show n/a |
 
-Checked against `github.com/luminati-io/Social-media-dataset-samples` (trimmed excerpts in `tests/fixtures/brightdata/`).
+A metric a file does not have shows **n/a**, never 0. Fixtures for every row above are in `tests/fixtures/exports/` (built from documented column names; replace them with real exports when you have them).
 
 ## First visit, no account
 
-Open the URL: it shows the sample data straight away, no sign-in, no key, no cookie banner. **Data & import** has per-platform export instructions and accepts several raw files at once. Nothing is uploaded.
+Open the URL: a welcome card offers to read your exports (with where-to-find steps per platform) or to explore the sample first. After a drop it shows a receipt per file: platform, posts, dates, metrics found, what is missing (n/a) and what it unlocks. No sign-in, no key, no cookie banner. Nothing is uploaded.
+
+## What the report shows
+
+- KPI tiles with change against the previous equal-length period and a daily sparkline; a dashed previous-period overlay on the trend chart; panels or one indexed overlay.
+- "Your median" reference lines, vs-median badges, and a percentile against your own history (20+ posts).
+- Insights: best time to post (weekday × hour, cells under 3 posts greyed), format mix, hashtag/keyword table, organic vs paid.
+- Platforms side by side with sparklines (totals leave out reach), and an All posts table with keyword filter, sort by any metric, totals row.
+- Click a bar, row or dot to highlight it on every chart; enlarge any chart or table; sort-by dropdown.
+- Export PDF, Excel, interactive HTML (choose the pages) or CSV (choose table and columns).
+- Planner with notes per idea; competitor side by side (labelled estimates); empty states with templates for competitors and leads.
 
 ## Honest metrics
 
@@ -54,11 +71,12 @@ npm run build      # typecheck + production build into dist/
 | `src/proto/engine.ts` | The prototype's behaviour (charts, filters, paging, reports, export, planner, leads), driven by your data |
 | `src/proto/adapter.ts` | Unified dataset to the shape the interface reads |
 | `src/proto/model.ts` | Optional model reader (question text in, validated filters out) |
-| `src/data/normalize.ts`, `tables.ts` | Platform exports to the unified schema |
+| `src/data/exports.ts` | Real platform exports: header synonyms, platform detection, number/date parsing |
+| `src/data/normalize.ts`, `tables.ts`, `xls.ts`, `zip.ts` | Files (CSV, xlsx, legacy .xls, zip) to the unified schema |
 | `src/core/vault.ts`, `themes.ts`, `types.ts` | Encrypted secrets, theme vocabulary, schema |
 | `src/connectors/meta.ts` | Meta Ads with your own `ads_read` token |
-| `src/ui/` | Shell wrapper plus Data and Settings sheets |
+| `src/ui/` | Shell wrapper, welcome and receipts, Data and Settings sheets |
 
 ## Not yet built
 
-Live GA4 / LinkedIn / YouTube / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Asked for in the PRD chat after the prototype was last built, and not in the prototype either: sort dropdown, export page picker, enlarge-a-chart view, planner notes, cross-chart click highlighting.
+Live GA4 / LinkedIn / YouTube / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server). Follower growth (exports carry it only as account totals).

@@ -81,7 +81,10 @@ function put(acc: Partial2, c: Omit<ContentRow, 'content_group_id' | 'permalink'
   const k = `${m.content_id}|${m.date}`;
   const ex = acc.metrics.get(k);
   if (!ex) acc.metrics.set(k, m);
-  else for (const f of ['impressions', 'reach', 'engagements', 'likes', 'comments', 'shares', 'saves', 'clicks', 'video_views', 'spend', 'conversions'] as const) ex[f] += m[f];
+  else {
+    for (const f of ['impressions', 'reach', 'engagements', 'likes', 'comments', 'shares', 'saves', 'clicks', 'video_views', 'spend', 'conversions'] as const) ex[f] += m[f];
+    ex.avail = ex.avail && m.avail ? [...new Set([...ex.avail, ...m.avail])] : undefined;
+  }
 }
 
 function fromInstagram(t: RawTable, acc: Partial2) {
@@ -175,7 +178,7 @@ function fromX(t: RawTable, acc: Partial2) {
     m.saves = num(r.bookmarks);
     m.engagements = m.likes + m.comments + m.shares + m.saves;
     const format = !nullish(r.videos) ? 'VIDEO' : !nullish(r.photos) ? 'IMAGE' : 'TEXT';
-    put(acc, { avail: ['impressions', 'likes', 'comments', 'shares', 'saves', 'engagements'],  content_id: cid, platform: 'x', channel_type: 'organic', format, title: clip(str(r.description) || `X post ${id}`, 80), caption: str(r.description), permalink: str(r.url), published_at: date, published_hour: hourOf(r.date_posted) }, m);
+    put(acc, { avail: ['impressions', 'likes', 'comments', 'shares', 'saves', 'engagements'], lifetime: true,  content_id: cid, platform: 'x', channel_type: 'organic', format, title: clip(str(r.description) || `X post ${id}`, 80), caption: str(r.description), permalink: str(r.url), published_at: date, published_hour: hourOf(r.date_posted) }, m);
   }
 }
 
@@ -253,6 +256,7 @@ function settleExports(results: ExportResult[], acc: Partial2) {
     for (const m of r.metrics) {
       const d = r.lifetime ? daily.get(m.content_id) : undefined;
       if (d) for (const f of d) (m as unknown as Record<string, number>)[f] = 0;
+      m.avail = d ? r.avail.filter((f) => !d.has(f)) : [...r.avail];
       put(acc, acc.content.get(m.content_id)!, m);
     }
   }

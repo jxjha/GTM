@@ -256,7 +256,7 @@ export function readPlatformExport(t0: RawTable, ref = new Date()): ExportResult
       content.set(cid, {
         content_id: cid, content_group_id: '', platform, channel_type: m.channel_type, format: normFormat(/^(organic|sponsored|boosted|promoted|paid)$/i.test(String(fmtRaw ?? '')) ? '' : fmtRaw, platform, dur),
         title: clip(shown.replace(/\s+/g, ' '), 90), caption: clip(title, 600), permalink: /^https?:/.test(url) ? url : '', thumbnail_url: '', published_at: pub?.date || date,
-        published_hour: pub?.hour ?? null, avail: [...avail],
+        published_hour: pub?.hour ?? null, avail: [...avail], lifetime: !rowD,
       });
     } else {
       const c = content.get(cid)!;
@@ -267,7 +267,8 @@ export function readPlatformExport(t0: RawTable, ref = new Date()): ExportResult
   const notes: string[] = [];
   if (lifetime) notes.push('Lifetime totals per post, counted on the day each post was published.');
   if (!avail.has('impressions')) notes.push('No impressions or views in this file, so engagement rate and click-through rate show n/a.');
-  if (viewsAsImpr && platform !== 'youtube' && platform !== 'tiktok') notes.push('"Views" is used as impressions (Meta renamed impressions to views in 2025).');
+  if (viewsAsImpr && platform === 'website') notes.push('Page views are used as impressions and users as reach.');
+  else if (viewsAsImpr && platform !== 'youtube' && platform !== 'tiktok') notes.push('"Views" is used as impressions (Meta renamed impressions to views in 2025).');
   if (platform === 'youtube' || platform === 'tiktok') notes.push('Views are used as impressions, so engagement rate is engagements per view.');
   if (totals) notes.push('The "Total" row was skipped so nothing is counted twice.');
   if (noDate) notes.push(`${noDate} row${noDate === 1 ? '' : 's'} had no readable date and were skipped.`);

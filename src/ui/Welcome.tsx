@@ -1,0 +1,68 @@
+import { useRef, useState } from 'react';
+import type { ImportReport } from '../data/normalize';
+import type { AppApi } from '../state';
+import { Receipt, SourceGuide } from './guide';
+
+export const WELCOMED = 'gtm-welcomed';
+export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls,.zip';
+
+/** First visit: drop your exports, or look around the sample first. Nothing here needs an account or a key. */
+export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) {
+  const [over, setOver] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [report, setReport] = useState<ImportReport | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const done = () => { try { localStorage.setItem(WELCOMED, '1'); } catch { /* storage may be blocked */ } onClose(); };
+  const read = async (files: File[]) => {
+    if (!files.length) return;
+    setErr(null); setWorking(true);
+    try {
+      const r = await app.importFiles(files);
+      setReport(r);
+      if (!r.imported.length) setErr('None of these files was recognised. Check the steps below, or open the sample to see what the app does.');
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setWorking(false); }
+  };
+  const ok = report && report.imported.length > 0;
+
+  return (
+    <div className="sheet-scrim" onClick={(e) => e.target === e.currentTarget && done()}>
+      <div className="sheet welcome sq" role="dialog" aria-modal="true" aria-labelledby="wtitle">
+        <button className="sheet-x" aria-label="Close" onClick={done}>×</button>
+        <div className="mod">
+          <h1 className="h1" id="wtitle">{ok ? 'Your files are in' : 'All your social numbers, one page'}</h1>
+          <p className="sub">{ok ? 'Here is what was read from each file. Anything a platform does not export shows as n/a, never as 0.' : 'Drop the analytics exports you already have. The app reads them in this browser, puts every platform into the same columns and answers questions about them. No sign-up, no API key.'}</p>
+
+          {!ok && (
+            <ol className="wsteps">
+              <li><b>Export</b><span>from each platform (steps below)</span></li>
+              <li><b>Drop</b><span>all the files here at once</span></li>
+              <li><b>Ask</b><span>"engagement rate by post, last 2 weeks"</span></li>
+            </ol>
+          )}
+
+          <div className={`drop sq ${over ? 'over' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); setOver(false); void read([...e.dataTransfer.files]); }}>
+            <p style={{ margin: '0 0 10px' }}>{working ? <><i className="spinner" /> Reading on this device…</> : ok ? 'Add more files' : 'Drop CSV, Excel (.xlsx, .xls) or YouTube .zip exports here'}</p>
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button className={ok ? 'btn' : 'btn pri'} onClick={() => input.current?.click()} disabled={working}>Choose files</button>
+              {ok ? <button className="btn pri" onClick={done}>Open my dashboard</button> : <button className="btn" onClick={done} disabled={working}>Explore the sample first</button>}
+            </div>
+            <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void read(f); }} />
+          </div>
+          {err && <div className="note" role="alert" style={{ marginTop: 12 }}>{err}</div>}
+          {report && <Receipt report={report} />}
+
+          {!ok && (
+            <>
+              <h3 className="wh">Where to get each file</h3>
+              <SourceGuide />
+            </>
+          )}
+          <p className="small muted wpriv">🔒 Files never leave this browser. Nothing is uploaded, and there is no server that could keep a copy. Delete everything any time in Data &amp; import.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

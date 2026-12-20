@@ -37,6 +37,8 @@ export interface ContentRow {
   caption?: string;
   /** Which metrics the source file actually reports. Missing ones show as n/a, never 0. Absent means all. */
   avail?: string[];
+  /** True when the source holds lifetime totals per post (counted on the publish day), not daily numbers. */
+  lifetime?: boolean;
 }
 
 /** One clean row per post per day (unified schema). */
@@ -57,6 +59,8 @@ export interface MetricRow {
   spend: number;
   conversions: number;
   currency: string;
+  /** Metrics this row's source actually reports; missing means all of them (older sources). */
+  avail?: string[];
 }
 
 export interface CompetitorPost {
