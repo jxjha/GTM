@@ -88,6 +88,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: ba
 /* thumbnail strip */
 .strip { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; }
 .thumb { --r: 16px; flex: 0 0 156px; scroll-snap-align: start; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.thumb { padding: 0; text-align: left; font: inherit; color: inherit; }
+.thumb[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.thumb .merged { position: absolute; bottom: 8px; left: 10px; font-size: 11px; background: rgba(0, 0, 0, 0.35); padding: 1px 8px; border-radius: 99px; }
 .thumb .art { height: 86px; position: relative; display: grid; place-items: center; color: #fff; font-size: 26px; font-weight: 600; }
 .thumb .rank { position: absolute; top: 8px; left: 10px; font-size: 11px; background: rgba(0, 0, 0, 0.35); padding: 1px 8px; border-radius: 99px; }
 .thumb .meta { padding: 9px 12px 11px; }
@@ -159,3 +162,17 @@ table.t th { color: var(--muted); font-weight: 500; }
   .grid2 { grid-template-columns: 1fr; }
   .canvas { padding: 8px 16px 48px; }
 }
+
+.board { display: grid; grid-template-columns: repeat(5, minmax(112px, 1fr)); gap: 10px; overflow-x: auto; }
+.col { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 10px; min-height: 120px; }
+.col h4 { margin: 0 0 8px; font-size: 12.5px; display: flex; justify-content: space-between; color: var(--muted); font-weight: 500; }
+.lead { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; }
+.lead select { width: 100%; margin-top: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 3px; }
+.rep { --r: 12px; display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 13.5px; }
+.rep:hover { background: color-mix(in srgb, var(--line) 70%, transparent); }
+.rep button.nm { flex: 1; text-align: left; border: 0; background: transparent; padding: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep button.x { border: 0; background: transparent; color: var(--muted); opacity: 0; font-size: 16px; padding: 0 4px; }
+.rep:hover button.x, .rep:focus-within button.x { opacity: 1; }
+.band { height: 10px; border-radius: 99px; background: var(--line); position: relative; margin: 8px 0 4px; }
+.band i { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 99px; }
+.tabs { overflow-x: auto; max-width: 100%; }

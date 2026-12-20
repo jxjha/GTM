@@ -42,6 +42,15 @@ Click **Data → Load sample workbook** to try it with `public/sample/mock-data.
 | `src/llm/` | Provider adapters + aggregate-only payloads |
 | `src/ui/` | Three-panel shell, Ask / Data / Settings |
 
+## Features (per the PRD)
+
+- **Ask:** chat to filters to answer; editable chips; per-platform/combined toggle; click a thumbnail to focus the charts; in combined view cross-posts merge into one card via `content_group_id`.
+- **Saved reports:** save a view, re-run it from the sidebar, export/import as JSON.
+- **Planner:** what worked by theme/format, a calendar, and an expected engagement *range* (p25..p75 of similar past posts, refuses below 3 posts), plus evidence-based nudges.
+- **Competitors:** you vs competitor estimates by theme/format/platform; gaps; manual entry. Always labelled as estimates.
+- **Leads:** board (New, Contacted, Qualified, Won, Lost), source roll-up, CSV export (formula-safe).
+- **Live connector:** Meta Ads with your own `ads_read` token, called straight from the browser (token in a header, never in the URL; pagination never leaves graph.facebook.com). Token can be kept in the encrypted vault.
+
 ## Not yet built
 
-Live API connectors (OAuth/tokens), GA4 and Webflow imports, Planner / Competitors / Leads tabs, saved reports, PDF export.
+GA4 / LinkedIn / YouTube / Webflow live connectors (file import works), weekly summary email, PDF export, white-label, shareable client links, anomaly alerts. The Meta connector has unit tests with a mocked API but has not been run against the real Graph API.

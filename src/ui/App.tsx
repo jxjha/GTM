@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { useApp, type Tab } from '../state';
 import { AskView } from './AskView';
 import { Chat } from './Chat';
+import { CompetitorsView } from './CompetitorsView';
 import { DataView } from './DataView';
+import { LeadsView } from './LeadsView';
+import { PlannerView } from './PlannerView';
 import { SettingsView } from './SettingsView';
 
-const TABS: { id: Tab; label: string }[] = [{ id: 'ask', label: 'Ask' }, { id: 'data', label: 'Data' }, { id: 'settings', label: 'Settings' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'ask', label: 'Ask' }, { id: 'planner', label: 'Planner' }, { id: 'competitors', label: 'Competitors' }, { id: 'leads', label: 'Leads' }, { id: 'data', label: 'Data' }, { id: 'settings', label: 'Settings' }];
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
@@ -22,7 +25,19 @@ export function App() {
     <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
       <aside className="panel side" aria-label="Sidebar" style={{ background: 'transparent', border: 0 }}>
         <div className="brand"><div className="mark sq">G</div><div><b>GTM Copilot</b><span>{app.dataset.metrics.length ? `${app.dataset.content.length} posts · to ${app.asOf}` : 'No data yet'}</span></div></div>
-        <div className="sl" style={{ paddingTop: 0 }}>Recent questions</div>
+        <div className="sl" style={{ paddingTop: 0 }}>Saved reports</div>
+        <nav className="nav" aria-label="Saved reports" style={{ overflow: 'auto', maxHeight: '34%' }}>
+          {app.reports.length === 0 && <span className="small muted" style={{ padding: '4px 14px' }}>Use “Save view” on the Ask tab.</span>}
+          {app.reports.map((r) => (
+            <div className="rep sq" key={r.id}>
+              <button className="nm" onClick={() => void app.runReport(r)} title={r.name}>{r.name}</button>
+              <button className="x" aria-label={`Delete ${r.name}`} onClick={() => app.deleteReport(r.id)}>×</button>
+            </div>
+          ))}
+          {app.reports.length > 0 && <button className="sq small muted" onClick={() => { const url = URL.createObjectURL(new Blob([app.exportReportsJson()], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'gtm-reports.json'; a.click(); URL.revokeObjectURL(url); }}>Export reports (JSON)</button>}
+          <label className="small muted" style={{ padding: '6px 14px', cursor: 'pointer' }}>Import reports…<input type="file" accept=".json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { alert(`Imported ${app.importReportsJson(await f.text())} report(s).`); } catch (er) { alert(er instanceof Error ? er.message : 'Could not import.'); } }} /></label>
+        </nav>
+        <div className="sl">Recent questions</div>
         <nav className="nav" style={{ overflow: 'auto' }}>
           {history.length === 0 && <span className="small muted" style={{ padding: '4px 14px' }}>Nothing asked yet.</span>}
           {history.map((m) => <button key={m.id} className="sq" onClick={() => void app.ask(m.text)} title={m.text} style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.text}</button>)}
@@ -46,6 +61,9 @@ export function App() {
         </header>
         <div className="scroll">
           {app.tab === 'ask' && <AskView app={app} />}
+          {app.tab === 'planner' && <PlannerView app={app} />}
+          {app.tab === 'competitors' && <CompetitorsView app={app} />}
+          {app.tab === 'leads' && <LeadsView app={app} />}
           {app.tab === 'data' && <DataView app={app} />}
           {app.tab === 'settings' && <SettingsView app={app} />}
         </div>
