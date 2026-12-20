@@ -1,8 +1,9 @@
 import type { CompetitorPost, ContentRow, Lead, LeadStage, MetricRow, Platform, UnifiedDataset } from '../core/types';
 import { CONTENT_COLUMNS, LEAD_STAGES, METRIC_COLUMNS, PLATFORMS } from '../core/types';
 import type { RawTable } from './tables';
+import { readPlatformExport, type ExportResult } from './exports';
 
-export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'unsupported';
+export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'platform_export' | 'unsupported';
 
 const has = (t: RawTable, ...cols: string[]) => cols.every((c) => t.columns.includes(c));
 
@@ -41,10 +42,24 @@ const day = (v: unknown): string => {
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 };
+const hourOf = (v: unknown): number | null => { const m = str(v).match(/[T ](\d{2}):\d{2}/); return m ? +m[1] : null; };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+export interface ImportedTable {
+  table: string;
+  source: SourceKind;
+  rows: number;
+  /** Receipt for the person who dropped the file: what was found and what it unlocks. */
+  platform?: string;
+  why?: string;
+  posts?: number;
+  from?: string;
+  to?: string;
+  metrics?: string[];
+  notes?: string[];
+}
 export interface ImportReport {
-  imported: { table: string; source: SourceKind; rows: number }[];
+  imported: ImportedTable[];
   skipped: { table: string; reason: string }[];
   warnings: string[];
 }
@@ -66,7 +81,10 @@ function put(acc: Partial2, c: Omit<ContentRow, 'content_group_id' | 'permalink'
   const k = `${m.content_id}|${m.date}`;
   const ex = acc.metrics.get(k);
   if (!ex) acc.metrics.set(k, m);
-  else for (const f of ['impressions', 'reach', 'engagements', 'likes', 'comments', 'shares', 'saves', 'clicks', 'video_views', 'spend', 'conversions'] as const) ex[f] += m[f];
+  else {
+    for (const f of ['impressions', 'reach', 'engagements', 'likes', 'comments', 'shares', 'saves', 'clicks', 'video_views', 'spend', 'conversions'] as const) ex[f] += m[f];
+    ex.avail = ex.avail && m.avail ? [...new Set([...ex.avail, ...m.avail])] : undefined;
+  }
 }
 
 function fromInstagram(t: RawTable, acc: Partial2) {
@@ -84,7 +102,7 @@ function fromInstagram(t: RawTable, acc: Partial2) {
     m.saves = num(r.saved ?? r.saves);
     m.engagements = m.likes + m.comments + m.shares + m.saves;
     m.video_views = num(r.video_views);
-    put(acc, { content_id: cid, platform: 'instagram', channel_type: 'organic', format: str(r.media_type) || 'POST', title: str(r.caption) || cid, permalink: str(r.permalink), published_at: day(r.timestamp) || date }, m);
+    put(acc, { avail: ['impressions', 'reach', 'likes', 'comments', 'shares', 'saves', 'engagements', 'video_views'],  content_id: cid, platform: 'instagram', channel_type: 'organic', format: str(r.media_type) || 'POST', title: str(r.caption) || cid, caption: str(r.caption), permalink: str(r.permalink), published_at: day(r.timestamp) || date, published_hour: hourOf(r.timestamp) }, m);
   }
 }
 
@@ -102,7 +120,7 @@ function fromMetaAds(t: RawTable, acc: Partial2) {
     m.spend = num(r.spend);
     m.conversions = num(r.actions);
     m.video_views = num(r.video_views);
-    put(acc, { content_id: cid, platform: 'meta_ads', channel_type: 'paid', format: str(r.media_type) || 'AD', title: str(r.campaign_name) || cid, published_at: date }, m);
+    put(acc, { avail: ['impressions', 'reach', 'clicks', 'engagements', 'spend', 'conversions', 'video_views'],  content_id: cid, platform: 'meta_ads', channel_type: 'paid', format: str(r.media_type) || 'AD', title: str(r.campaign_name) || cid, published_at: date }, m);
   }
 }
 
@@ -121,7 +139,7 @@ function fromLinkedIn(t: RawTable, acc: Partial2) {
     m.clicks = num(r.clickCount);
     m.engagements = num(r.engagement) || m.likes + m.comments + m.shares + m.clicks;
     m.video_views = num(r.videoViews);
-    put(acc, { content_id: cid, platform: 'linkedin', channel_type: 'organic', format: str(r['content.mediaType']) || 'POST', title: str(r.commentary) || cid, published_at: day(r['created.time']) || date }, m);
+    put(acc, { avail: ['impressions', 'reach', 'likes', 'comments', 'shares', 'clicks', 'engagements', 'video_views'],  content_id: cid, platform: 'linkedin', channel_type: 'organic', format: str(r['content.mediaType']) || 'POST', title: str(r.commentary) || cid, published_at: day(r['created.time']) || date }, m);
   }
 }
 
@@ -138,7 +156,7 @@ function fromYouTube(t: RawTable, acc: Partial2) {
     m.comments = num(r.comments);
     m.shares = num(r.shares);
     m.engagements = m.likes + m.comments + m.shares;
-    put(acc, { content_id: cid, platform: 'youtube', channel_type: 'organic', format: /short/i.test(id) ? 'short' : 'video', title: str(r.title) || cid, published_at: day(r.publishedAt) || date }, m);
+    put(acc, { avail: ['impressions', 'video_views', 'likes', 'comments', 'shares', 'engagements'],  content_id: cid, platform: 'youtube', channel_type: 'organic', format: /short/i.test(id) ? 'short' : 'video', title: str(r.title) || cid, published_at: day(r.publishedAt) || date }, m);
   }
 }
 
@@ -160,7 +178,7 @@ function fromX(t: RawTable, acc: Partial2) {
     m.saves = num(r.bookmarks);
     m.engagements = m.likes + m.comments + m.shares + m.saves;
     const format = !nullish(r.videos) ? 'VIDEO' : !nullish(r.photos) ? 'IMAGE' : 'TEXT';
-    put(acc, { content_id: cid, platform: 'x', channel_type: 'organic', format, title: clip(str(r.description) || `X post ${id}`, 80), permalink: str(r.url), published_at: date }, m);
+    put(acc, { avail: ['impressions', 'likes', 'comments', 'shares', 'saves', 'engagements'], lifetime: true,  content_id: cid, platform: 'x', channel_type: 'organic', format, title: clip(str(r.description) || `X post ${id}`, 80), caption: str(r.description), permalink: str(r.url), published_at: date, published_hour: hourOf(r.date_posted) }, m);
   }
 }
 
@@ -188,7 +206,7 @@ function fromComments(t: RawTable, acc: Partial2, platform: 'instagram' | 'faceb
     m.engagements = 1 + m.likes;
     const format = platform === 'tiktok' ? 'VIDEO' : /\/(reel|reels|videos|watch)\b/.test(postUrl) ? 'REEL' : 'POST';
     const label = platform === 'tiktok' ? 'TikTok' : platform === 'facebook' ? 'Facebook' : 'Instagram';
-    put(acc, { content_id: cid, platform, channel_type: 'organic', format, title: `${label} post${handle ? ` by ${handle}` : ''} #${postId.slice(-6)}`, permalink: postUrl, published_at: day(r.post_date_created) || date }, m);
+    put(acc, { avail: ['comments', 'likes', 'engagements'],  content_id: cid, platform, channel_type: 'organic', format, title: `${label} post${handle ? ` by ${handle}` : ''} #${postId.slice(-6)}`, permalink: postUrl, published_at: day(r.post_date_created) || date }, m);
   }
 }
 
@@ -217,6 +235,42 @@ function fromUnified(contentT: RawTable[], metricT: RawTable[], acc: Partial2) {
     }
 }
 
+/**
+ * A per-post lifetime file and a per-day file for the same posts (YouTube "Table data" and "Chart data") would count
+ * the same views twice. Where a daily file has a metric for a post, that metric is dropped from the lifetime rows.
+ */
+function settleExports(results: ExportResult[], acc: Partial2) {
+  const daily = new Map<string, Set<string>>();
+  for (const r of results) if (!r.lifetime) for (const m of r.metrics) { const s = daily.get(m.content_id) ?? new Set<string>(); r.avail.forEach((f) => s.add(f)); daily.set(m.content_id, s); }
+  for (const r of results) {
+    for (const c of r.content) {
+      const prev = acc.content.get(c.content_id);
+      if (!prev) acc.content.set(c.content_id, { ...c, avail: [...new Set([...(c.avail ?? []), ...(daily.get(c.content_id) ?? [])])] });
+      else {
+        prev.avail = prev.avail && c.avail ? [...new Set([...prev.avail, ...c.avail])] : undefined;
+        if (!prev.caption && c.caption) prev.caption = c.caption;
+        if ((prev.published_hour === null || prev.published_hour === undefined) && c.published_hour !== undefined) prev.published_hour = c.published_hour;
+        if (/ post, \d{4}/.test(prev.title) && !/ post, \d{4}/.test(c.title)) prev.title = c.title;
+      }
+    }
+    for (const m of r.metrics) {
+      const d = r.lifetime ? daily.get(m.content_id) : undefined;
+      if (d) for (const f of d) (m as unknown as Record<string, number>)[f] = 0;
+      m.avail = d ? r.avail.filter((f) => !d.has(f)) : [...r.avail];
+      put(acc, acc.content.get(m.content_id)!, m);
+    }
+  }
+}
+
+const KIND_PLATFORM: Partial<Record<SourceKind, string>> = { instagram: 'instagram', meta_ads: 'meta_ads', linkedin: 'linkedin', youtube: 'youtube', x_posts: 'x', instagram_comments: 'instagram', facebook_comments: 'facebook', tiktok_comments: 'tiktok' };
+function receipt(t: RawTable, kind: SourceKind, acc: Partial2, before: Set<string>): ImportedTable {
+  const added = [...acc.metrics.keys()].filter((k) => !before.has(k)).map((k) => acc.metrics.get(k)!);
+  const ds = added.map((m) => m.date).sort();
+  const ids = new Set(added.map((m) => m.content_id));
+  const first = acc.content.get([...ids][0] ?? '');
+  return { table: t.name, source: kind, rows: t.rows.length, platform: KIND_PLATFORM[kind], posts: ids.size || undefined, from: ds[0], to: ds[ds.length - 1], metrics: first?.avail };
+}
+
 /** Build the unified dataset from any mix of recognised tables. Nothing leaves the device here. */
 export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; report: ImportReport } {
   const report: ImportReport = { imported: [], skipped: [], warnings: [] };
@@ -226,19 +280,21 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   const mapping = new Map<string, string>();
   const competitors: CompetitorPost[] = [];
   const leads: Lead[] = [];
+  const pending: ExportResult[] = [];
 
   for (const t of tables) {
     if (/^readme$/i.test(t.name)) continue;
     const kind = detectSource(t);
+    const before = new Set(acc.metrics.keys());
     switch (kind) {
       case 'instagram': fromInstagram(t, acc); break;
       case 'meta_ads': fromMetaAds(t, acc); break;
       case 'linkedin': fromLinkedIn(t, acc); break;
       case 'youtube': fromYouTube(t, acc); break;
       case 'x_posts': fromX(t, acc); break;
-      case 'instagram_comments': fromComments(t, acc, 'instagram'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
-      case 'facebook_comments': fromComments(t, acc, 'facebook'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
-      case 'tiktok_comments': fromComments(t, acc, 'tiktok'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
+      case 'instagram_comments': fromComments(t, acc, 'instagram'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so engagement rate shows n/a (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
+      case 'facebook_comments': fromComments(t, acc, 'facebook'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so engagement rate shows n/a (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
+      case 'tiktok_comments': fromComments(t, acc, 'tiktok'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so engagement rate shows n/a (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
       case 'unified_content': uc.push(t); break;
       case 'unified_metrics': um.push(t); break;
       case 'competitors':
@@ -257,12 +313,18 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
       case 'post_mapping':
         for (const r of t.rows) mapping.set(`${str(r.platform)}:${str(r.native_id)}`, str(r.content_group_id));
         break;
-      default:
-        report.skipped.push({ table: t.name, reason: 'Columns not recognised. Keep the header row of a platform export (Instagram, LinkedIn, YouTube, Meta Ads, X, or a comment export). GA4 and Webflow files are not supported yet.' });
+      default: {
+        const res = readPlatformExport(t);
+        if ('skip' in res) { report.skipped.push({ table: t.name, reason: res.skip }); continue; }
+        pending.push(res);
+        const ds = res.metrics.map((m) => m.date).sort();
+        report.imported.push({ table: t.name, source: 'platform_export', rows: t.rows.length, platform: res.platform, why: res.why, posts: res.content.length, from: ds[0], to: ds[ds.length - 1], metrics: res.avail, notes: res.notes });
         continue;
+      }
     }
-    report.imported.push({ table: t.name, source: kind, rows: t.rows.length });
+    report.imported.push(receipt(t, kind, acc, before));
   }
+  settleExports(pending, acc);
   fromUnified(uc, um, acc);
 
   // cross-platform grouping: explicit mapping first, else same normalised title = same creative

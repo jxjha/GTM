@@ -17,7 +17,7 @@ export interface Prefs {
 const DEFAULT_PREFS: Prefs = { useAi: false, provider: { id: 'anthropic', model: PROVIDERS[0].defaultModel } };
 
 /** Browser keys the interface keeps on this device besides IndexedDB; wiped together with everything else. */
-const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w'];
+const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w', 'gtm-welcomed'];
 
 export function useApp() {
   const [ready, setReady] = useState(false);

@@ -55,7 +55,7 @@ describe('themes (the prototype vocabulary)', () => {
 describe('interface data adapter', () => {
   it('shapes the unified dataset the way the interface reads it', () => {
     const d = toProtoData(all.dataset);
-    expect(d.m[0]).toHaveLength(13);
+    expect(d.m[0]).toHaveLength(14); // 11 metrics + id, date, per-row availability bits
     expect(d.content[0]).toHaveProperty('g');
     expect(d.leads).toHaveLength(26);
     expect(d.comp).toHaveLength(18);

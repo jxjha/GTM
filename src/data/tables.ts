@@ -1,46 +1,88 @@
 import Papa from 'papaparse';
+import { readXls, isCfb } from './xls';
+import { isZip, unzip } from './zip';
 
 export interface RawTable {
   name: string;
   columns: string[];
   rows: Record<string, unknown>[];
+  /** The sheet exactly as read (header row first), for exports that put two tables side by side. */
+  grid?: Cell[][];
+  /** Lines starting with "#" above the table (GA4 puts the date range there). */
+  meta?: string[];
+  /** The file the table came from, used to guess the platform when the columns alone don't say. */
+  file?: string;
 }
 
-type Cell = string | number | boolean | Date | null | undefined;
+export type Cell = string | number | boolean | Date | null | undefined;
 
-/** Turn a 2D sheet into a table. Exports often have a "Source: …" banner above the header, so pick the widest of the first rows. */
+const filled = (r: Cell[]) => r.filter((c) => c !== null && c !== undefined && String(c).trim() !== '').length;
+
+/** Turn a 2D sheet into a table. Exports often put banner rows ("Report start: …") above the header, so pick the widest text row near the top. */
 export function tableFromGrid(name: string, grid: Cell[][]): RawTable | null {
-  const filled = (r: Cell[]) => r.filter((c) => c !== null && c !== undefined && c !== '').length;
   let hi = -1;
   let best = 0;
-  for (let i = 0; i < Math.min(6, grid.length); i++) {
-    const strs = grid[i].filter((c) => typeof c === 'string' && c.trim() !== '').length;
-    if (strs >= 2 && strs > best && strs === filled(grid[i])) {
+  for (let i = 0; i < Math.min(15, grid.length); i++) {
+    const row = grid[i] || [];
+    const strs = row.filter((c) => typeof c === 'string' && c.trim() !== '').length;
+    if (strs >= 2 && strs > best && strs === filled(row)) {
       best = strs;
       hi = i;
     }
   }
   if (hi < 0) return null;
   const header = grid[hi].map((c) => (c === null || c === undefined ? '' : String(c).trim()));
-  const columns = header.filter(Boolean);
+  // duplicate header names (side-by-side tables) get a suffix so no column overwrites another
+  const seen = new Map<string, number>();
+  const keys = header.map((h) => { if (!h) return ''; const n = seen.get(h) ?? 0; seen.set(h, n + 1); return n ? `${h} (${n + 1})` : h; });
+  const columns = keys.filter(Boolean);
   const rows: Record<string, unknown>[] = [];
   for (const r of grid.slice(hi + 1)) {
-    if (filled(r) === 0) continue;
+    if (!r || filled(r) === 0) continue;
     const o: Record<string, unknown> = {};
-    header.forEach((h, i) => {
+    keys.forEach((h, i) => {
       if (!h) return;
       const v = r[i];
       o[h] = v instanceof Date ? v.toISOString() : v === undefined ? null : v;
     });
     rows.push(o);
   }
-  return { name, columns, rows };
+  return { name, columns, rows, grid: grid.slice(hi) };
+}
+
+/** Decode text the way exports are actually written: UTF-8 (with or without BOM), UTF-16 (LinkedIn Campaign Manager), or Windows-1252. */
+export function decodeText(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b.subarray(2));
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b.subarray(2));
+  // UTF-16 without BOM: every other byte is zero in the first line
+  if (b.length > 8 && b[1] === 0 && b[3] === 0 && b[0] !== 0) return new TextDecoder('utf-16le').decode(b);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(b).replace(/^\uFEFF/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(b);
+  }
 }
 
 export function parseCsvText(name: string, text: string): RawTable[] {
-  const res = Papa.parse<Cell[]>(text.replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy', dynamicTyping: false });
-  const t = tableFromGrid(name, res.data);
-  return t ? [t] : [];
+  text = text.replace(/^\uFEFF/, '');
+  // GA4 and some other exports add "# …" comment blocks and can hold several tables; take each block on its own
+  const lines = text.split(/\r?\n/);
+  const meta = lines.filter((l) => l.startsWith('#')).map((l) => l.replace(/^#\s?/, ''));
+  const blocks: string[] = [];
+  let curBlock: string[] = [];
+  for (const l of lines) {
+    if (l.startsWith('#')) { if (curBlock.some((x) => x.trim())) blocks.push(curBlock.join('\n')); curBlock = []; continue; }
+    curBlock.push(l);
+  }
+  if (curBlock.some((x) => x.trim())) blocks.push(curBlock.join('\n'));
+  const out: RawTable[] = [];
+  blocks.forEach((blk, i) => {
+    const res = Papa.parse<Cell[]>(blk, { skipEmptyLines: 'greedy', dynamicTyping: false, delimitersToGuess: [',', '\t', ';', '|'] });
+    const t = tableFromGrid(blocks.length > 1 && i > 0 ? `${name} (${i + 1})` : name, res.data);
+    if (t && t.rows.length) out.push({ ...t, meta: meta.length ? meta : undefined });
+  });
+  // with several blocks, keep the biggest one first (GA4: the detail table, not the totals)
+  return out.sort((a, b) => b.rows.length - a.rows.length);
 }
 
 export interface SheetDump {
@@ -54,13 +96,47 @@ export async function parseXlsxBuffer(buf: unknown, readSheets: SheetReader): Pr
   return sheets.map((s) => tableFromGrid(s.sheet, s.data)).filter((t): t is RawTable => t !== null);
 }
 
+/** Some ".xls" downloads are really HTML or XML tables. Read the first table's cells. */
+function htmlTable(text: string): Cell[][] {
+  const rows: Cell[][] = [];
+  const strip = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
+  for (const tr of text.match(/<(tr|Row)\b[\s\S]*?<\/(tr|Row)>/gi) ?? []) rows.push((tr.match(/<(td|th|Cell)\b[\s\S]*?<\/(td|th|Cell)>/gi) ?? []).map(strip));
+  return rows;
+}
+
+const stem = (n: string) => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
+
+/** Read any supported file from its bytes. Kept free of browser APIs so it runs in tests too. */
+export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: SheetReader): Promise<RawTable[]> {
+  const base = stem(fileName);
+  const tag = (ts: RawTable[], file = fileName) => ts.map((t) => ({ ...t, file }));
+  if (isZip(bytes) && !/\.xlsx$/i.test(fileName)) {
+    // a zipped export folder (YouTube Studio, TikTok): read every table inside
+    const out: RawTable[] = [];
+    for (const e of await unzip(bytes)) {
+      if (!/\.(csv|tsv|txt|xlsx|xls)$/i.test(e.name)) continue;
+      out.push(...(await parseBytes(`${base}/${e.name}`, e.data, readXlsx)).map((t) => ({ ...t, name: `${base} · ${stem(e.name)}`, file: `${fileName}/${e.name}` })));
+    }
+    if (!out.length) throw new Error(`${fileName}: no CSV or Excel files inside this zip.`);
+    return out;
+  }
+  if (isZip(bytes)) return tag((await readXlsx(bytes)).map((s) => tableFromGrid(s.sheet, s.data)).filter((t): t is RawTable => t !== null).map((t) => ({ ...t, name: `${base} · ${t.name}` })));
+  if (isCfb(bytes)) return tag(readXls(bytes).map((s) => tableFromGrid(s.sheet, s.data)).filter((t): t is RawTable => t !== null).map((t) => ({ ...t, name: `${base} · ${t.name}` })));
+  const text = decodeText(bytes);
+  if (/^\s*</.test(text)) {
+    const t = tableFromGrid(base, htmlTable(text));
+    return t ? tag([t]) : [];
+  }
+  if (/\.(json)$/i.test(fileName)) throw new Error(`${fileName}: JSON downloads (like "Download your information") hold no analytics. Use the Insights or Analytics export instead.`);
+  return tag(parseCsvText(base, text));
+}
+
 /** Browser entry: dynamic import keeps the xlsx reader out of the initial bundle. */
 export async function parseFile(file: File): Promise<RawTable[]> {
-  const base = file.name.replace(/\.[^.]+$/, '');
-  if (/\.(xlsx)$/i.test(file.name)) {
+  if (!/\.(csv|tsv|txt|xlsx|xls|zip)$/i.test(file.name)) throw new Error(`${file.name}: use a .csv, .xlsx, .xls or .zip export.`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return parseBytes(file.name, bytes, async (b) => {
     const mod = await import('read-excel-file/browser');
-    return parseXlsxBuffer(file, mod.default as never);
-  }
-  if (/\.(csv|tsv|txt)$/i.test(file.name)) return parseCsvText(base, await file.text());
-  throw new Error(`Unsupported file type: ${file.name}. Use .csv or .xlsx.`);
+    return (mod.default as unknown as SheetReader)(new Blob([b as BlobPart]));
+  });
 }

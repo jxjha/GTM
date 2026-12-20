@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { PLATFORM_LABEL } from '../core/types';
 import type { AppApi } from '../state';
+import { Receipt, SourceGuide } from './guide';
+import { ACCEPT } from './Welcome';
 const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
 
 export function DataView({ app }: { app: AppApi }) {
@@ -36,7 +38,7 @@ export function DataView({ app }: { app: AppApi }) {
 
       <section className="card sq">
         <h3>Import files</h3>
-        <p className="cs">CSV or Excel (.xlsx) exports from Instagram, LinkedIn, YouTube or Meta Ads, or a unified file with content_id + metrics columns. Each sheet is matched by its column names.</p>
+        <p className="cs">The exports each platform gives you, as they come: Meta Business Suite (Instagram, Facebook), LinkedIn page .xls, LinkedIn personal .xlsx, LinkedIn Campaign Manager, YouTube Studio .zip, TikTok, X, Meta Ads Manager (any language) and GA4. Also a unified file with content_id and metric columns. Files are matched by their column names.</p>
         <div className={`drop sq ${over ? 'over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files]; if (f.length) void run(() => app.importFiles(f)); }}>
@@ -45,33 +47,16 @@ export function DataView({ app }: { app: AppApi }) {
             <button className="btn pri" onClick={() => input.current?.click()} disabled={working}>Choose files</button>
             <button className="btn" onClick={() => void run(app.loadSample)} disabled={working}>Load sample workbook</button>
           </div>
-          <input ref={input} type="file" hidden multiple accept=".csv,.tsv,.txt,.xlsx" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void run(() => app.importFiles(f)); }} />
+          <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void run(() => app.importFiles(f)); }} />
         </div>
         {err && <div className="note" role="alert" style={{ marginTop: 12 }}>{err}</div>}
-        {lastReport && (
-          <div style={{ marginTop: 14 }}>
-            <table className="t">
-              <thead><tr><th>Sheet</th><th>Matched as</th><th>Rows</th></tr></thead>
-              <tbody>
-                {lastReport.imported.map((i) => <tr key={i.table}><td>{i.table}</td><td>{i.source.replace('_', ' ')}</td><td className="num">{i.rows}</td></tr>)}
-                {lastReport.skipped.map((s) => <tr key={s.table}><td>{s.table}</td><td className="muted" colSpan={2}>Skipped: {s.reason}</td></tr>)}
-              </tbody>
-            </table>
-            {lastReport.warnings.map((w) => <div className="note" key={w} style={{ marginTop: 8 }}>{w}</div>)}
-          </div>
-        )}
+        {lastReport && <Receipt report={lastReport} />}
       </section>
 
       <section className="card sq">
         <h3>Where to get the files</h3>
         <p className="cs">No account or API key needed. Export from each platform, drop the files above, and you can ask questions straight away. Menu names change now and then; look for "Export" or "Download" next to the analytics table.</p>
-        {[
-          ['Instagram', 'Meta Business Suite → Insights → Content → Export data (CSV).'],
-          ['LinkedIn', 'Page admin view → Analytics → Updates (or Content) → Export (Excel).'],
-          ['YouTube', 'YouTube Studio → Analytics → Advanced mode → Export current view (CSV).'],
-          ['Meta Ads', 'Ads Manager → Reports → Export (CSV or Excel), with the Day breakdown on. Or use the live connection below.'],
-          ['X, Facebook, TikTok', 'Their analytics export, or a public dataset sample such as Bright Data\'s (post-level X files and comment-level Instagram, Facebook and TikTok files are understood).'],
-        ].map(([n, t]) => <details key={n} style={{ margin: '4px 0' }}><summary style={{ cursor: 'pointer' }}>{n}</summary><p className="cs" style={{ margin: '4px 0 6px 14px' }}>{t}</p></details>)}
+        <SourceGuide />
         <p className="cs" style={{ marginTop: 8 }}>Not recognised? Each sheet is matched by its column names, so keep the header row. Banner rows above the header are skipped. Several files can be dropped at once.</p>
       </section>
 

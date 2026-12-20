@@ -26,16 +26,22 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
       <button class="ib sq" id="btnChat" type="button">Chat</button>
     </header>
     <div class="scroll"><div class="canvas">
+      <div class="sbanner sq" id="sbanner" hidden></div>
       <div class="rhead">
         <input class="rt" id="rtitle" aria-label="Report name" maxlength="60">
         <span class="rs" id="rstat"></span>
         <button class="sbtn sq" id="btnSaveAs" type="button">Save as new</button>
         <button class="sbtn pri sq" id="btnSave" type="button">Save</button>
         <div class="xm"><button class="sbtn sq" id="btnExp" type="button" aria-haspopup="true">Export ▾</button>
-          <div class="pop xpop sq" id="expPop" hidden>
-            <button type="button" data-x="pdf"><b>PDF</b><small>Charts and tables, ready to send</small></button>
-            <button type="button" data-x="xlsx"><b>Excel (.xlsx)</b><small>One sheet per table, real numbers</small></button>
-            <button type="button" data-x="html"><b>Interactive report (.html)</b><small>Slide-style page: hover, arrow keys</small></button>
+          <div class="pop xpop sq" id="expPop" hidden role="dialog" aria-label="Export">
+            <div class="xfmt" role="radiogroup" aria-label="Format">
+            <button type="button" data-x="pdf" aria-pressed="true"><b>PDF</b><small>Charts and tables, ready to send</small></button>
+            <button type="button" data-x="xlsx" aria-pressed="false"><b>Excel (.xlsx)</b><small>One sheet per table, real numbers</small></button>
+            <button type="button" data-x="html" aria-pressed="false"><b>Interactive report (.html)</b><small>Slide-style page: hover, arrow keys</small></button>
+            <button type="button" data-x="csv" aria-pressed="false"><b>CSV</b><small>One table, the columns you pick</small></button>
+            </div>
+            <div class="xsel" id="xSel"></div>
+            <button type="button" class="sbtn pri sq xgo" id="xGo">Download</button>
           </div></div>
       </div>
 <main id="main">
@@ -47,11 +53,12 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
   <div class="pg" data-t="Overview">
     <div class="strip" id="strip" aria-label="Posts in scope"></div>
     <div class="fbar" id="fbar"></div>
+    <div class="tiles" id="tiles"></div>
     <div class="badge-local" id="localBadge"></div>
     <p class="note" id="note" hidden></p>
     <div class="grid2">
       <div class="card sq"><h3 id="barTitle"></h3><p class="sub" id="barSub"></p><div id="mleg"></div><div id="bars"></div></div>
-      <div class="card sq"><h3 id="lineTitle"></h3><p class="sub" id="lineSub"></p><div id="refLine"></div><div class="legend" id="legend"></div><div class="chartbox" id="chart"></div></div>
+      <div class="card sq"><div class="chead"><div><h3 id="lineTitle"></h3><p class="sub" id="lineSub"></p></div><div class="ltools" id="ltools"></div></div><div id="refLine"></div><div class="legend" id="legend"></div><div class="chartbox" id="chart"></div><p class="ltn" id="ltNote"></p></div>
     </div>
   </div>
   <div class="pg" data-t="Charts">
@@ -60,14 +67,24 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
       <div class="card sq" id="c3"></div><div class="card sq" id="c4"></div>
     </div>
   </div>
+  <div class="pg" data-t="Insights">
+    <div class="grid2">
+      <div class="card sq" id="c5"></div><div class="card sq" id="c6"></div>
+      <div class="card sq" id="c7"></div><div class="card sq" id="c8"></div>
+    </div>
+  </div>
+  <div class="pg" data-t="Platforms">
+    <div class="card sq"><h3>Platforms side by side</h3><p class="sub">Selected metrics per platform, with the change against the previous period and a daily trend. The total row leaves out reach, which cannot be added across platforms. Click a row to highlight that platform.</p><div class="tblw"><table class="tbl cmpp" id="cmpPlat"></table></div></div>
+  </div>
   <div class="pg" data-t="All posts">
-    <div class="card sq"><div class="chead"><div><h3>All posts in scope</h3><p class="sub" id="postSub"></p></div><div class="tnav" id="postNav"></div></div><div class="tblw"><table class="tbl" id="postTbl"></table></div></div>
+    <div class="card sq"><div class="chead"><div><h3>All posts in scope</h3><p class="sub" id="postSub"></p></div><div class="tnav" id="postNav"></div></div><div class="ptools" id="ptools"></div><div class="tblw"><table class="tbl" id="postTbl"></table></div></div>
   </div>
   <div class="pg" data-t="Summary">
     <div class="grid2">
       <div class="card sq"><h3>By platform</h3><p class="sub">Same filters, one row per platform</p><div class="tblw"><table class="tbl" id="platTbl"></table></div></div>
       <div class="card sq"><h3>Takeaway</h3><p class="sub">Written from the numbers on the other pages</p><div class="take sq" id="take"></div></div>
     </div>
+    <div class="card sq about"><h3>About these numbers</h3><p class="sub">Why figures can differ between platforms and views</p><div id="about"></div></div>
   </div>
 </section>
 
@@ -79,7 +96,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
   <p class="ask-s">Themes are scored from what actually performed. Drafts get a predicted engagement range, never a single made-up number.</p>
   <div class="pl-grid">
     <div class="card sq">
-      <h3>Your best themes</h3><p class="sub">Organic engagement rate, last 2 weeks</p>
+      <h3>Your best themes</h3><p class="sub" id="thSub">Organic engagement rate, last 2 weeks</p>
       <div id="themes"></div>
     </div>
     <div class="card sq">
@@ -89,6 +106,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
         <div><label for="iTheme">Theme</label><select id="iTheme"></select></div>
         <div><label for="iPlat">Platform</label><select id="iPlat"></select></div>
         <div><label for="iDate">Publish date</label><input id="iDate" type="date" value="2026-12-22"></div>
+        <div class="full"><label for="iNote">Notes</label><textarea id="iNote" rows="2" placeholder="Angle, hook, assets, who reviews it"></textarea></div>
         <div style="align-self:end"><button class="btn sq" type="submit">Add to plan</button></div>
       </form>
       <div class="pred sq" id="pred"></div>
@@ -118,6 +136,9 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
     <div class="card sq"><h3>What to do about it</h3><p class="sub">Gaps worth acting on</p><div class="ins" id="cmpIns"></div></div>
   </div>
   </div>
+  <div class="pg" data-t="Side by side">
+  <div class="card sq"><h3>You against each competitor</h3><p class="sub">Posting frequency, estimated rate and what each account posts most. Competitor figures are estimates from public data.</p><div class="tblw"><table class="tbl" id="cmpSide"></table></div></div>
+  </div>
   <div class="pg" data-t="Competitor posts">
   <div class="card sq"><div class="chead"><div><h3>Competitor posts</h3><p class="sub">Estimated from public data, last 2 weeks</p></div><div class="tnav" id="cmpNav"></div></div><div class="tblw"><table class="tbl" id="cmpTbl"></table></div></div>
   </div>
@@ -145,6 +166,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
     <div id="toast" role="status"></div>
   </section>
   <div class="rz" id="rzr" role="separator" aria-orientation="vertical" aria-label="Resize chat panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
+  <div class="zoomv" id="zoomv" hidden><div class="zin sq" role="dialog" aria-modal="true" aria-label="Enlarged chart"><button type="button" class="zx" id="zx" aria-label="Close">×</button><div id="zbody"></div></div></div>
   <aside class="chat sq" id="chat" aria-label="Chat">
     <div class="ch-head"><div><b>Ask your data</b><span>Your question sets the report. Maths run on this device.</span></div></div>
     <div class="thread" id="thread" aria-live="polite"></div>
