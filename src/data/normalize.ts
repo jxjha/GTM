@@ -168,6 +168,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   const mapping = new Map<string, string>();
 
   for (const t of tables) {
+    if (/^readme$/i.test(t.name)) continue;
     const kind = detectSource(t);
     switch (kind) {
       case 'instagram': fromInstagram(t, acc); break;
