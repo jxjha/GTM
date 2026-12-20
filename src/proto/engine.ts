@@ -634,7 +634,7 @@ addEventListener('click', e => {
 })();
 
 readQuestion(DEFAULT_Q); if (!HAS_IMPR) S.metrics = ['engagements']; go();
-bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.'));
+bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates can't be computed and show 0; counts like comments and likes work.'));
 ask(DEFAULT_Q);
 if (innerWidth > 1180) closeDrawers();
   return () => { ac.abort(); const g = document.getElementById('gtip'); if (g) g.remove(); root.innerHTML = ''; };
