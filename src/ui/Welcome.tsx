@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ImportReport } from '../data/normalize';
 import type { AppApi } from '../state';
+import { Connect } from './Connect';
 import { Receipt, SourceGuide } from './guide';
 
 export const WELCOMED = 'gtm-welcomed';
@@ -31,16 +32,23 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
         <button className="sheet-x" aria-label="Close" onClick={done}>×</button>
         <div className="mod">
           <h1 className="h1" id="wtitle">{ok ? 'Your files are in' : 'All your social numbers, one page'}</h1>
-          <p className="sub">{ok ? 'Here is what was read from each file. Anything a platform does not export shows as n/a, never as 0.' : 'Drop the analytics exports you already have. The app reads them in this browser, puts every platform into the same columns and answers questions about them. No sign-up, no API key.'}</p>
+          <p className="sub">{ok ? 'Here is what was read from each file. Anything a platform does not export shows as n/a, never as 0.' : 'Sign in with Google or Facebook, or drop the analytics exports you already have. The app reads them in this browser, puts every platform into the same columns and answers questions about them. No sign-up, no API key.'}</p>
 
           {!ok && (
             <ol className="wsteps">
-              <li><b>Export</b><span>from each platform (steps below)</span></li>
-              <li><b>Drop</b><span>all the files here at once</span></li>
+              <li><b>Sign in or export</b><span>Google and Facebook in one click; files for the rest</span></li>
+              <li><b>Drop</b><span>any files here at once</span></li>
               <li><b>Ask</b><span>"engagement rate by post, last 2 weeks"</span></li>
             </ol>
           )}
 
+          {!ok && (
+            <>
+              <h3 className="wh" style={{ marginTop: 4 }}>Sign in to read your accounts</h3>
+              <Connect app={app} compact onDone={(r) => setReport(r)} />
+              <div className="wor">or drop exports</div>
+            </>
+          )}
           <div className={`drop sq ${over ? 'over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); void read([...e.dataTransfer.files]); }}>
@@ -60,7 +68,7 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
               <SourceGuide />
             </>
           )}
-          <p className="small muted wpriv">🔒 Files never leave this browser. Nothing is uploaded, and there is no server that could keep a copy. Delete everything any time in Data &amp; import.</p>
+          <p className="small muted wpriv">🔒 Files and sign-ins never leave this browser. Nothing is uploaded, and there is no server that could keep a copy. Delete everything any time in Data &amp; import.</p>
         </div>
       </div>
     </div>

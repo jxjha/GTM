@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { PLATFORM_LABEL } from '../core/types';
 import type { AppApi } from '../state';
+import { Connect } from './Connect';
 import { Receipt, SourceGuide } from './guide';
 import { ACCEPT } from './Welcome';
 const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
@@ -35,6 +36,12 @@ export function DataView({ app }: { app: AppApi }) {
     <div className="canvas">
       <h1 className="h1">Data</h1>
       <p className="sub">Bring the exports you already have. Files are read in your browser and never uploaded.</p>
+
+      <section className="card sq">
+        <h3>Connect your accounts</h3>
+        <p className="cs">One click, read-only. Your browser reads the numbers straight from Google or Meta and nothing passes through this site.</p>
+        <Connect app={app} />
+      </section>
 
       <section className="card sq">
         <h3>Import files</h3>
@@ -77,7 +84,7 @@ export function DataView({ app }: { app: AppApi }) {
 
       <section className="card sq">
         <h3>Live connection: Meta Ads</h3>
-        <p className="cs">Read-only, with your own access token (needs the ads_read permission). Your browser calls graph.facebook.com directly; the token is never sent anywhere else. Other sources (GA4, LinkedIn, YouTube, Webflow) are still file import.</p>
+        <p className="cs">Read-only, with your own access token (needs the ads_read permission). Your browser calls graph.facebook.com directly; the token is never sent anywhere else. For most people, Continue with Facebook above is easier. LinkedIn, TikTok and X are file import.</p>
         <form onSubmit={(e) => { e.preventDefault(); setMetaMsg(null); void run(async () => {
           const until = app.asOf || new Date().toISOString().slice(0, 10);
           const d = new Date(`${until}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - meta.days);

@@ -14,6 +14,10 @@ The interface is the approved clickable prototype, ported 1:1 (three panels, sav
 - Strict CSP in `index.html`; `connect-src` lists only the supported provider hosts, graph.facebook.com and localhost.
 - Settings → "Delete everything on this device" wipes data, vault, preferences and the localStorage keys above.
 
+## Sign in instead of exporting
+
+**Continue with Google** reads your YouTube channel and GA4. **Continue with Facebook** reads Instagram, Facebook pages and Meta Ads. Both are read-only and run in the browser: there is no server and no stored token. The site owner switches them on once with two public ids; see [SETUP-SIGN-IN.md](SETUP-SIGN-IN.md). LinkedIn, TikTok and X stay file import.
+
 ## What you can import
 
 The files each platform gives you, as they come. Several at once is fine; each file (and each sheet or zip entry) is matched by its column names, in any order, with banner rows, totals rows, UTF-16, semicolons, EU decimals and German/French Meta Ads headers handled.
@@ -82,4 +86,4 @@ npm run build      # typecheck + production build into dist/
 
 ## Not yet built
 
-Live GA4 / LinkedIn / YouTube / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server).
+Live LinkedIn / TikTok / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server).

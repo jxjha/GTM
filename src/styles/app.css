@@ -499,3 +499,14 @@ td .spark{width:64px!important;height:18px!important;margin-left:6px}
 .rcpt.skip{background:transparent}
 .zin svg{max-height:calc(100vh - 220px)}
 .card h3 .hlchip{font-size:11px;padding:1px 8px;margin-left:6px;vertical-align:1px;font-weight:500}
+/* one-click sign-in (Connect) */
+.connect .cbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.connect .cbox{--r:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.connect .cbtn{--r:12px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 16px;font-size:14px;font-weight:500;transition:border-color .2s}
+.connect .cbtn:hover:not(:disabled){border-color:var(--accent)}
+.connect .cbtn:disabled{opacity:.45;cursor:default}
+.connect .cbox>.small{text-align:center}
+.connect .cnotes{margin:6px 0 0;padding-left:18px}
+.wor{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:16px 0 12px}
+.wor::before,.wor::after{content:"";flex:1;height:1px;background:var(--line)}
+@media (max-width:640px){.connect .cbtns{grid-template-columns:1fr}}

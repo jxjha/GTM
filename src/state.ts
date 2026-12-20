@@ -1,3 +1,4 @@
+import type { RawTable } from './data/tables';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMetaAds, type MetaOptions } from './connectors/meta';
 import type { UnifiedDataset } from './core/types';
@@ -148,6 +149,20 @@ export function useApp() {
     [install, isSample],
   );
 
+  /** Tables read through a sign-in (Google, Facebook) go through the same importer as dropped files. */
+  const connectTables = useCallback(
+    async (tables: RawTable[]) => {
+      const { dataset: ds, report } = buildDataset(tables);
+      if (!report.imported.length) return report;
+      const merged = isSample ? ds : mergeDatasets(datasetRef.current, ds);
+      await kv.set(KEYS.dataset, merged);
+      install(merged, false);
+      setLastReport(report);
+      return report;
+    },
+    [install, isSample],
+  );
+
   const provider = useMemo(() => {
     if (!prefs.useAi) return null;
     const meta = PROVIDERS.find((p) => p.id === prefs.provider.id)!;
@@ -160,7 +175,7 @@ export function useApp() {
   return {
     ready, bootError, dataset, isSample, rev, asOf, prefs, setPrefs, vaultBlob, secrets, lastReport, provider,
     aiActive: provider !== null, providerId: prefs.provider.id as ProviderId,
-    importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, connectMeta,
+    importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, connectMeta, connectTables,
   };
 }
 export type AppApi = ReturnType<typeof useApp>;
