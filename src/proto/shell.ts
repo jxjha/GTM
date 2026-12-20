@@ -75,6 +75,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
   </div>
   <div class="pg" data-t="Platforms">
     <div class="card sq"><h3>Platforms side by side</h3><p class="sub">Selected metrics per platform, with the change against the previous period and a daily trend. The total row leaves out reach, which cannot be added across platforms. Click a row to highlight that platform.</p><div class="tblw"><table class="tbl cmpp" id="cmpPlat"></table></div></div>
+    <div class="card sq" id="folCard" hidden><h3>Follower growth</h3><p class="sub" id="folSub"></p><div class="tblw"><table class="tbl" id="folTbl"></table></div></div>
   </div>
   <div class="pg" data-t="All posts">
     <div class="card sq"><div class="chead"><div><h3>All posts in scope</h3><p class="sub" id="postSub"></p></div><div class="tnav" id="postNav"></div></div><div class="ptools" id="ptools"></div><div class="tblw"><table class="tbl" id="postTbl"></table></div></div>

@@ -13,6 +13,8 @@ export interface ProtoData {
   comp: { c: string; p: string; t: string; f: string; d: string; i: number; e: number }[];
   leads: { id: string; d: string; src: string; p: string; ch: string; co: string; s: string; v: number }[];
   themeByGroup: Record<string, string>;
+  /** follower counts per account and day: platform, account, date, followers (null if only the daily gain is known), gained */
+  acc?: { p: string; a: string; d: string; f: number | null; g: number | null }[];
 }
 export interface ProtoOpts {
   data: ProtoData;
@@ -81,7 +83,7 @@ const mediaOf = c => ({REEL:'video', VIDEO:'video', short:'video', video:'video'
 const MKEYS = Object.keys(METRICS);
 const MCOL = ['var(--m1)','var(--m2)','var(--m3)','var(--m4)'];
 const mcol = j => MCOL[j % 4];
-const PHEX = {instagram:'#A21CAF', linkedin:'#2867B2', youtube:'#E0352B', meta_ads:'#1877F2', x:'#52525B', tiktok:'#0D9488', facebook:'#B45309', website:'#4D7C0F'};
+const PHEX = {instagram:'#A21CAF', linkedin:'#2867B2', youtube:'#E0352B', meta_ads:'#1877F2', x:'#52525B', tiktok:'#0D9488', facebook:'#B45309', website:'#4D7C0F', reddit:'#EA580C', pinterest:'#BE123C', threads:'#18181B'};
 const MHEX = ['#5B5BD6','#0E9F8E','#E0900B','#6BA32A'];
 const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 const S = {tab:'ask', metrics:['er'], days:14, plats:new Set(PLATS), media:new Set(ALLM), channel:'all', view:'per', sort:'desc', sortBy:null, sel:new Set(), page:0, msOpen:false, prev:false, lineMode:'panels', q:'', hl:null,
@@ -355,6 +357,33 @@ const reachBlocked = m => m==='reach' && new Set(scoped().map(r => C[r.id].p)).s
 
 /* ---------- render: Ask ---------- */
 let NOPREV = false;
+/* ---------- follower growth (account-level files) ---------- */
+const ACC = (DATA.acc || []).slice().sort((a, b) => a.d < b.d ? -1 : 1);
+const ACCK = [...new Set(ACC.map(r => r.p + '|' + r.a))];
+/** Followers per account over the selected range. A file that ends before the range is read over its own last days, and says so. */
+function folRows(){
+  const w = winOf(0);
+  return ACCK.map(k => {
+    const all = ACC.filter(r => r.p + '|' + r.a === k), p = all[0].p, last = all[all.length - 1].d;
+    const to = last < w.from ? last : w.to, from = last < w.from ? (() => { const d = new Date(last + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - S.days + 1); return d.toISOString().slice(0, 10); })() : w.from;
+    const inW = all.filter(r => r.d >= from && r.d <= to), before = all.filter(r => r.d < from && r.f != null).pop();
+    if (!inW.length) return null;
+    const fs = inW.filter(r => r.f != null), end = fs.length ? fs[fs.length - 1].f : null;
+    const startF = before ? before.f : fs.length ? fs[0].f : null;
+    const counts = (before ? 1 : 0) + fs.length, gained = counts >= 2 && end != null && startF != null ? end - startF : inW.some(r => r.g != null) ? inW.reduce((t, r) => t + (r.g || 0), 0) : NaN;
+    const base = end != null && Number.isFinite(gained) ? end - gained : NaN;
+    const series = fs.length > 1 ? fs.map(r => r.f) : (() => { let c = 0; return inW.map(r => (c += r.g || 0)); })();
+    return {k, p, a:all[0].a, end, gained, pct:base > 0 ? gained/base*100 : NaN, series, to, own:to !== w.to};
+  }).filter(Boolean);
+}
+function renderFollowers(){
+  const card = $('#folCard'); if (!card) return;
+  if (!ACC.length){ card.hidden = true; return; }
+  card.hidden = false;
+  const rows = folRows().filter(r => !PLATS.includes(r.p) || S.plats.has(r.p)), sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('en-US');
+  $('#folSub').textContent = `Change over the last ${S.days} days, from your account-level files. Each account is counted on its own; followers are not added across platforms, because one person can follow you on several.`;
+  $('#folTbl').innerHTML = `<thead><tr><th>Account</th><th>Platform</th><th data-tip="The latest count in the range">Followers</th><th data-tip="Net new followers in the range">Change</th><th>Change %</th><th>Trend</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.a || PLAT[r.p])}${r.own ? ` <small class="muted" data-tip="This file ends before the selected range, so its own last ${S.days} days are shown">to ${r.to.slice(5).replace('-', '/')}</small>` : ''}</td><td><span style="color:${col(r.p)}">●</span> ${PLAT[r.p]}</td><td class="num"><b>${r.end != null ? Math.round(r.end).toLocaleString('en-US') : 'n/a'}</b></td><td class="num ${r.gained > 0 ? 'up' : r.gained < 0 ? 'dn' : ''}">${Number.isFinite(r.gained) ? sgn(r.gained) : 'n/a'}</td><td class="num">${Number.isFinite(r.pct) ? (r.pct >= 0 ? '+' : '−') + Math.abs(r.pct).toFixed(1) + '%' : 'n/a'}</td><td>${sparkSVG(r.series, col(r.p), 84, 20)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No follower counts for the selected platforms.</td></tr>`}</tbody>`;
+}
 function renderAsk(){
   const R = run(), m0 = S.metrics[0], sm = sortM(); NOPREV = !R.prevRows.length;
   $('#note').hidden = !R.note; $('#note').textContent = R.note;
@@ -442,6 +471,8 @@ function renderAsk(){
   const tm = tileMs(), ps = PLATS.filter(p => S.plats.has(p)), dsp = daily(R.rows, 0, r => C[r.id].p);
   const cellOf = (rowsNow, rowsPrev, m, spark, blocked) => { if (blocked) return `<td class="num muted" data-tip="Reach cannot be added across platforms">—</td>`; const a = sumOf(rowsNow), b = sumOf(rowsPrev), v = a ? val(a, m) : NaN, d = delta(m, v, b ? val(b, m) : NaN); return `<td class="num"><b>${fmt(m, v)}</b> <span class="dl ${d.cls}" data-tip="${esc(d.tip)}">${d.txt}</span>${spark || ''}</td>`; };
   $('#cmpPlat').innerHTML = `<thead><tr><th>Platform</th>${tm.map(m => `<th data-tip="${mtip(m)}">${METRICS[m]}</th>`).join('')}<th>Posts</th></tr></thead><tbody>${ps.map(p => { const now = R.rows.filter(r => C[r.id].p===p), before = R.prevRows.filter(r => C[r.id].p===p); if (!now.length && !before.length) return ''; return `<tr ${hlAttr('plat', p)}${S.hl && S.hl.k==='plat' && S.hl.v!==p ? ' class="dimmed"' : ''}><td><span style="color:${col(p)}">●</span> ${PLAT[p]}</td>${tm.map(m => cellOf(now, before, m, sparkSVG(seriesOf(dsp.out[p] || dsp.dates.map(acc0), m), col(p), 64, 18))).join('')}<td class="num">${new Set(now.map(r => r.id)).size}</td></tr>`; }).join('')}</tbody><tfoot><tr><td><b>All selected</b></td>${tm.map(m => cellOf(R.rows, R.prevRows, m, '', reachBlocked(m))).join('')}<td class="num">${new Set(R.rows.map(r => r.id)).size}</td></tr></tfoot>`;
+
+  renderFollowers();
 
   /* all posts: search, sort, totals, percentile */
   const q = (S.q || '').toLowerCase().trim(), shown = q ? R.list.filter(a => (a.t + ' ' + [...a.ids].map(id => C[id].cap || '').join(' ')).toLowerCase().includes(q)) : R.list;
@@ -596,7 +627,8 @@ function renderComp(){
   const by = {}; DATA.comp.forEach(x => (by[x.c] = by[x.c] || []).push(x));
   const me = {c:'You (organic)', n:posts.length, w:wk(posts.map(x => C[x.id].d)), r:myAvg, t:top(posts, 'theme'), f:fmtName(top(posts, 'f'))};
   const them = Object.entries(by).map(([c, L]) => { const i = L.reduce((a, x) => a + x.i, 0); return {c, n:L.length, w:wk(L.map(x => x.d)), r:i ? L.reduce((a, x) => a + x.e, 0)/i : NaN, t:top(L, 't'), f:top(L, 'f')}; }).sort((a, b) => vz(b.r) - vz(a.r));
-  $('#cmpSide').innerHTML = `<thead><tr><th>Account</th><th>Posts</th><th data-tip="Posts per week across the dates in the file">Posts / week</th><th data-tip="Engagements divided by impressions. Competitor figures are estimates from public data.">Rate (est.)</th><th>Top theme</th><th>Top format</th><th data-tip="Not in the competitor file. Add follower counts to a future version of the file to track it.">Follower growth</th></tr></thead><tbody>${[me, ...them].map((x, i) => `<tr${i===0 ? ' class="me"' : ''}><td>${i===0 ? '<b>' + esc(x.c) + '</b>' : esc(x.c)}</td><td class="num">${x.n}</td><td class="num">${Number.isFinite(x.w) ? x.w.toFixed(1) : 'n/a'}</td><td class="num">${fmt('er', x.r)}${i ? ' <small class="muted">est.</small>' : ''}</td><td>${esc(x.t)}</td><td>${esc(x.f)}</td><td class="muted">n/a</td></tr>`).join('')}</tbody>`;
+  const fr = ACC.length ? folRows().filter(r => Number.isFinite(r.gained)) : [], FOLME = fr.length ? fr.map(r => `${r.gained >= 0 ? '+' : '−'}${Math.abs(Math.round(r.gained)).toLocaleString('en-US')} <small class="muted">${PLAT[r.p]}</small>`).join('<br>') : '';
+  $('#cmpSide').innerHTML = `<thead><tr><th>Account</th><th>Posts</th><th data-tip="Posts per week across the dates in the file">Posts / week</th><th data-tip="Engagements divided by impressions. Competitor figures are estimates from public data.">Rate (est.)</th><th>Top theme</th><th>Top format</th><th data-tip="Yours comes from your account-level follower files over the selected range. Competitor files carry no follower counts.">Follower growth</th></tr></thead><tbody>${[me, ...them].map((x, i) => `<tr${i===0 ? ' class="me"' : ''}><td>${i===0 ? '<b>' + esc(x.c) + '</b>' : esc(x.c)}</td><td class="num">${x.n}</td><td class="num">${Number.isFinite(x.w) ? x.w.toFixed(1) : 'n/a'}</td><td class="num">${fmt('er', x.r)}${i ? ' <small class="muted">est.</small>' : ''}</td><td>${esc(x.t)}</td><td>${esc(x.f)}</td>${i===0 && FOLME ? `<td class="num">${FOLME}</td>` : '<td class="muted">n/a</td>'}</tr>`).join('')}</tbody>`;
 }
 
 /* ---------- Leads ---------- */
@@ -675,7 +707,7 @@ function renderSide(){
   $('#rlist').innerHTML = reports.map(r => `<button class="ri sq" data-id="${r.id}" aria-current="${r.id===activeId}"><span class="nm">${esc(r.name)}</span>${r.id===activeId && d ? '<span class="dot" title="Unsaved changes"></span>' : `<span class="md">${MODE[r.s.tab]||'Ask'}</span>`}<span class="rm" data-rm="${r.id}" role="button" aria-label="Delete report">×</span></button>`).join('');
   document.querySelectorAll('.ri').forEach(b => b.onclick = e => {
     if (e.target.dataset.rm){ reports = reports.filter(r => r.id !== e.target.dataset.rm); if (!reports.length) reports = seedReports(); if (!reports.find(r => r.id === activeId)) { activeId = reports[0].id; open(cur().s); } persist(); renderSide(); return; }
-    activeId = b.dataset.id; open(cur().s); closeDrawers(); });
+    const changed = activeId !== b.dataset.id; activeId = b.dataset.id; open(cur().s); if (changed) resetChat(); closeDrawers(); });
 }
 function open(s){
   S.metrics = (s.metrics || [s.metric]).slice(); S.days = s.days; S.plats = new Set(s.plats); S.media = new Set(s.media || ALLM); S.channel = s.channel; S.view = s.view; S.sort = s.sort || 'desc'; S.sortBy = s.sortBy || null; S.hl = null; S.sel.clear();
@@ -690,7 +722,7 @@ function syncReport(){
 $('#rtitle').oninput = e => { cur().name = e.target.value || 'Untitled report'; persist(); renderSide(); };
 $('#btnSave').onclick = () => { cur().s = snap(); persist(); syncReport(); toast('Report saved'); };
 $('#btnSaveAs').onclick = () => { const n = {id:uid(), name:cur().name + ' (copy)', s:snap()}; reports.unshift(n); activeId = n.id; persist(); syncReport(); toast('Saved as a new report'); };
-$('#newR').onclick = () => { const n = {id:uid(), name:'Untitled report', s:base({})}; reports.unshift(n); activeId = n.id; persist(); open(n.s); closeDrawers(); $('#rtitle').focus(); };
+$('#newR').onclick = () => { const n = {id:uid(), name:'Untitled report', s:base({})}; reports.unshift(n); activeId = n.id; persist(); open(n.s); resetChat(); closeDrawers(); $('#rtitle').focus(); };
 
 
 /* ---------- theme toggle ---------- */
@@ -705,6 +737,9 @@ let _th = 'auto'; try { _th = localStorage.getItem('gtm-theme') || 'auto'; } cat
 applyTheme(_th);
 
 /* ---------- chat (right panel) ---------- */
+function greet(){ bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.')); }
+/** A new or different report starts a fresh conversation: earlier answers belonged to the old filters. */
+function resetChat(){ $('#thread').innerHTML = ''; greet(); setSuggest(SUGG0, 'Try asking'); $('#q').value = ''; }
 function bubble(cls, html){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; $('#thread').appendChild(d); $('#thread').scrollTop = 1e9; return d; }
 function filterText(){
   const p = [S.metrics.map(m => METRICS[m]).join(' + '), `last ${S.days} days`, S.plats.size===4 ? 'all platforms' : [...S.plats].map(x => PLAT[x]).join(', '), S.channel==='all' ? 'organic + paid' : S.channel];
@@ -924,7 +959,7 @@ addEventListener('click', e => {
 })();
 
 readQuestion(DEFAULT_Q); if (!HAS_IMPR) S.metrics = ['engagements']; go();
-bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.'));
+greet();
 ask(DEFAULT_Q);
 if (innerWidth > 1180) closeDrawers();
   return () => { ac.abort(); const g = document.getElementById('gtip'); if (g) g.remove(); root.innerHTML = ''; };

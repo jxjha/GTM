@@ -38,7 +38,7 @@ export function DataView({ app }: { app: AppApi }) {
 
       <section className="card sq">
         <h3>Import files</h3>
-        <p className="cs">The exports each platform gives you, as they come: Meta Business Suite (Instagram, Facebook), LinkedIn page .xls, LinkedIn personal .xlsx, LinkedIn Campaign Manager, YouTube Studio .zip, TikTok, X, Meta Ads Manager (any language) and GA4. Also a unified file with content_id and metric columns. Files are matched by their column names.</p>
+        <p className="cs">The exports each platform gives you, as they come: Meta Business Suite (Instagram, Facebook), LinkedIn page .xls, LinkedIn personal .xlsx, LinkedIn Campaign Manager, YouTube Studio .zip, TikTok, X, Meta Ads Manager (any language) and GA4; Bright Data and Apify datasets for Instagram, TikTok, LinkedIn, YouTube, Facebook, X and Reddit (JSON, NDJSON, CSV, Parquet, also .gz); scheduler exports from Sprout, Hootsuite, Buffer or Metricool; and follower-count files. Also a unified file with content_id and metric columns. Files are matched by their column names.</p>
         <div className={`drop sq ${over ? 'over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files]; if (f.length) void run(() => app.importFiles(f)); }}>

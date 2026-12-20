@@ -311,9 +311,9 @@ main h2{font-size:16px;margin:0 0 2px}
 @media (max-width:700px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* --- additions for the real app (not in the prototype) --- */
-:root{--c-facebook:#B45309;--c-tiktok:#0D9488;--c-x:#52525B;--c-website:#4D7C0F}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-facebook:#E59A4C;--c-tiktok:#2DD4BF;--c-x:#A1A1AA;--c-website:#A3E635}}
-:root[data-theme="dark"]{--c-facebook:#E59A4C;--c-tiktok:#2DD4BF;--c-x:#A1A1AA;--c-website:#A3E635}
+:root{--c-facebook:#B45309;--c-tiktok:#0D9488;--c-x:#52525B;--c-website:#4D7C0F;--c-reddit:#EA580C;--c-pinterest:#BE123C;--c-threads:#3F3F46}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-facebook:#E59A4C;--c-tiktok:#2DD4BF;--c-x:#A1A1AA;--c-website:#A3E635;--c-reddit:#FB923C;--c-pinterest:#FB7185;--c-threads:#D4D4D8}}
+:root[data-theme="dark"]{--c-facebook:#E59A4C;--c-tiktok:#2DD4BF;--c-x:#A1A1AA;--c-website:#A3E635;--c-reddit:#FB923C;--c-pinterest:#FB7185;--c-threads:#D4D4D8}
 #proto-root{height:100%}
 .boot{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center;padding:24px}
 .dsbar{display:flex;flex-direction:column;gap:2px;padding:6px 0 8px}

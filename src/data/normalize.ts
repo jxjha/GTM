@@ -1,9 +1,9 @@
-import type { CompetitorPost, ContentRow, Lead, LeadStage, MetricRow, Platform, UnifiedDataset } from '../core/types';
+import type { AccountRow, CompetitorPost, ContentRow, Lead, LeadStage, MetricRow, Platform, UnifiedDataset } from '../core/types';
 import { CONTENT_COLUMNS, LEAD_STAGES, METRIC_COLUMNS, PLATFORMS } from '../core/types';
 import type { RawTable } from './tables';
-import { readPlatformExport, type ExportResult } from './exports';
+import { readExports, type ExportResult } from './exports';
 
-export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'platform_export' | 'unsupported';
+export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'platform_export' | 'sample_dupe' | 'unsupported';
 
 const has = (t: RawTable, ...cols: string[]) => cols.every((c) => t.columns.includes(c));
 
@@ -13,6 +13,9 @@ export function detectSource(t: RawTable): SourceKind {
   if (has(t, 'commenter_user_name', 'comment_text', 'post_id')) return 'tiktok_comments';
   if (has(t, 'comment_user', 'comment', 'post_id')) return 'instagram_comments';
   if (has(t, 'comment_text', 'post_id', 'comment_id')) return 'facebook_comments';
+  // GA4 Data API sheets in the sample workbook describe the same pages as its Webflow sheets; reading both would count them twice
+  if (has(t, 'pagePath', 'screenPageViews', 'sessionSource')) return 'sample_dupe';
+  if (has(t, 'pagePath', 'collectionName', 'form_submissions')) return 'sample_dupe';
   if (has(t, 'competitor', 'post_id', 'theme')) return 'competitors';
   if (has(t, 'lead_id', 'stage')) return 'leads';
   if (has(t, 'content_id', 'engagements', 'impressions')) return 'unified_metrics';
@@ -256,7 +259,8 @@ function settleExports(results: ExportResult[], acc: Partial2) {
     for (const m of r.metrics) {
       const d = r.lifetime ? daily.get(m.content_id) : undefined;
       if (d) for (const f of d) (m as unknown as Record<string, number>)[f] = 0;
-      m.avail = d ? r.avail.filter((f) => !d.has(f)) : [...r.avail];
+      const base = m.avail ?? r.avail;
+      m.avail = d ? base.filter((f) => !d.has(f as never)) : [...base];
       put(acc, acc.content.get(m.content_id)!, m);
     }
   }
@@ -281,6 +285,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   const competitors: CompetitorPost[] = [];
   const leads: Lead[] = [];
   const pending: ExportResult[] = [];
+  const accounts: AccountRow[] = [];
 
   for (const t of tables) {
     if (/^readme$/i.test(t.name)) continue;
@@ -310,15 +315,20 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
           leads.push({ lead_id: str(r.lead_id), created_at: day(r.created_at), source_content_id: str(r.source_content_id), source_title: str(r.source_title), platform: str(r.platform), channel_type: str(r.channel_type), utm_campaign: str(r.utm_campaign), company_domain: str(r.company_domain), stage, est_value_eur: num(r.est_value_eur) });
         }
         break;
+      case 'sample_dupe':
+        report.skipped.push({ table: t.name, reason: 'Page-level web analytics that repeat the Webflow pages already in this workbook, so they are not counted twice.' });
+        continue;
       case 'post_mapping':
         for (const r of t.rows) mapping.set(`${str(r.platform)}:${str(r.native_id)}`, str(r.content_group_id));
         break;
       default: {
-        const res = readPlatformExport(t);
-        if ('skip' in res) { report.skipped.push({ table: t.name, reason: res.skip }); continue; }
-        pending.push(res);
-        const ds = res.metrics.map((m) => m.date).sort();
-        report.imported.push({ table: t.name, source: 'platform_export', rows: t.rows.length, platform: res.platform, why: res.why, posts: res.content.length, from: ds[0], to: ds[ds.length - 1], metrics: res.avail, notes: res.notes });
+        for (const { name, res } of readExports(t)) {
+          if ('skip' in res) { report.skipped.push({ table: name, reason: res.skip }); continue; }
+          pending.push(res);
+          if (res.accounts) accounts.push(...res.accounts);
+          const ds = (res.metrics.length ? res.metrics.map((m) => m.date) : (res.accounts ?? []).map((a) => a.date)).sort();
+          report.imported.push({ table: name, source: 'platform_export', rows: res.metrics.length || (res.accounts ?? []).length, platform: res.platform, why: res.why, posts: res.content.length || undefined, from: ds[0], to: ds[ds.length - 1], metrics: res.avail, notes: res.notes });
+        }
         continue;
       }
     }
@@ -335,7 +345,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   // drop metric rows whose content is missing
   const metrics = [...acc.metrics.values()].filter((m) => acc.content.has(m.content_id));
   if (metrics.length === 0) report.warnings.push('No usable metric rows were found.');
-  return { dataset: { content: [...acc.content.values()], metrics, competitors, leads }, report };
+  return { dataset: { content: [...acc.content.values()], metrics, competitors, leads, accounts }, report };
 }
 
 export function emptyDataset(): UnifiedDataset {
@@ -351,7 +361,8 @@ export function mergeDatasets(a: UnifiedDataset, b: UnifiedDataset): UnifiedData
   const comp = byKey([...(a.competitors ?? []), ...(b.competitors ?? [])], (x) => `${x.competitor}|${x.platform}|${x.post_id}`);
   // leads: a stage edited by the user in `a` wins over a re-import of the same lead_id
   const leads = byKey([...(b.leads ?? []), ...(a.leads ?? [])], (x) => x.lead_id);
-  return { content: [...content.values()], metrics: [...metrics.values()], competitors: [...comp.values()], leads: [...leads.values()] };
+  const acct = byKey([...(a.accounts ?? []), ...(b.accounts ?? [])], (x) => `${x.platform}|${x.account}|${x.date}`);
+  return { content: [...content.values()], metrics: [...metrics.values()], competitors: [...comp.values()], leads: [...leads.values()], accounts: [...acct.values()] };
 }
 
 export { CONTENT_COLUMNS, METRIC_COLUMNS };
