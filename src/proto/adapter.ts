@@ -4,9 +4,9 @@ import type { ProtoData } from './engine';
 
 export const PLAT_LABELS: Record<string, string> = {
   instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', meta_ads: 'Meta Ads', webflow: 'Webflow',
-  facebook: 'Facebook', tiktok: 'TikTok', x: 'X',
+  facebook: 'Facebook', tiktok: 'TikTok', x: 'X', website: 'Website',
 };
-export const PLAT_ORDER = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'facebook', 'tiktok', 'x', 'webflow'];
+export const PLAT_ORDER = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'facebook', 'tiktok', 'x', 'website', 'webflow'];
 
 /** Shape the unified dataset the way the interface reads it. Pure and synchronous, so it is easy to test. */
 export function toProtoData(ds: UnifiedDataset): ProtoData {

@@ -1,4 +1,4 @@
-export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow', 'facebook', 'tiktok', 'x'] as const;
+export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow', 'facebook', 'tiktok', 'x', 'website'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
@@ -10,7 +10,12 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   facebook: 'Facebook',
   tiktok: 'TikTok',
   x: 'X',
+  website: 'Website',
 };
+
+/** The additive numbers every source maps into. */
+export const METRIC_FIELDS = ['impressions', 'reach', 'engagements', 'likes', 'comments', 'shares', 'saves', 'clicks', 'video_views', 'spend', 'conversions'] as const;
+export type MetricField = (typeof METRIC_FIELDS)[number];
 
 export type Channel = 'all' | 'organic' | 'paid';
 export type ViewMode = 'per' | 'combined';
@@ -26,6 +31,12 @@ export interface ContentRow {
   permalink: string;
   thumbnail_url: string;
   published_at: string;
+  /** Hour of day the post went out (0-23), when the export says. Used for best time to post. */
+  published_hour?: number | null;
+  /** Full caption text, when the export has it (hashtags and keywords). */
+  caption?: string;
+  /** Which metrics the source file actually reports. Missing ones show as n/a, never 0. Absent means all. */
+  avail?: string[];
 }
 
 /** One clean row per post per day (unified schema). */

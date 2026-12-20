@@ -60,7 +60,7 @@ const mediaOf = c => ({REEL:'video', VIDEO:'video', short:'video', video:'video'
 const MKEYS = Object.keys(METRICS);
 const MCOL = ['var(--m1)','var(--m2)','var(--m3)','var(--m4)'];
 const mcol = j => MCOL[j % 4];
-const PHEX = {instagram:'#A21CAF', linkedin:'#2867B2', youtube:'#E0352B', meta_ads:'#1877F2', x:'#52525B', tiktok:'#0D9488', facebook:'#B45309'};
+const PHEX = {instagram:'#A21CAF', linkedin:'#2867B2', youtube:'#E0352B', meta_ads:'#1877F2', x:'#52525B', tiktok:'#0D9488', facebook:'#B45309', website:'#4D7C0F'};
 const MHEX = ['#5B5BD6','#0E9F8E','#E0900B','#6BA32A'];
 const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 const S = {tab:'ask', metrics:['er'], days:14, plats:new Set(PLATS), media:new Set(ALLM), channel:'all', view:'per', sort:'desc', sel:new Set(), page:0, msOpen:false,
