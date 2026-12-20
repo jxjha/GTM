@@ -1,12 +1,14 @@
-import type { ContentRow, MetricRow, Platform, UnifiedDataset } from '../core/types';
-import { CONTENT_COLUMNS, METRIC_COLUMNS, PLATFORMS } from '../core/types';
+import type { CompetitorPost, ContentRow, Lead, LeadStage, MetricRow, Platform, UnifiedDataset } from '../core/types';
+import { CONTENT_COLUMNS, LEAD_STAGES, METRIC_COLUMNS, PLATFORMS } from '../core/types';
 import type { RawTable } from './tables';
 
-export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'unsupported';
+export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'unsupported';
 
 const has = (t: RawTable, ...cols: string[]) => cols.every((c) => t.columns.includes(c));
 
 export function detectSource(t: RawTable): SourceKind {
+  if (has(t, 'competitor', 'post_id', 'theme')) return 'competitors';
+  if (has(t, 'lead_id', 'stage')) return 'leads';
   if (has(t, 'content_id', 'engagements', 'impressions')) return 'unified_metrics';
   if (has(t, 'content_id', 'title', 'platform')) return 'unified_content';
   if (has(t, 'content_group_id', 'native_id', 'platform')) return 'post_mapping';
@@ -166,6 +168,8 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   const uc: RawTable[] = [];
   const um: RawTable[] = [];
   const mapping = new Map<string, string>();
+  const competitors: CompetitorPost[] = [];
+  const leads: Lead[] = [];
 
   for (const t of tables) {
     if (/^readme$/i.test(t.name)) continue;
@@ -177,6 +181,19 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
       case 'youtube': fromYouTube(t, acc); break;
       case 'unified_content': uc.push(t); break;
       case 'unified_metrics': um.push(t); break;
+      case 'competitors':
+        for (const r of t.rows) {
+          if (!str(r.competitor) || !str(r.post_id)) continue;
+          competitors.push({ competitor: str(r.competitor), platform: str(r.platform), post_id: str(r.post_id), theme: str(r.theme) || 'Other', format: str(r.format), published_at: day(r.published_at), caption: str(r.caption), impressions_est: num(r.impressions_est), engagements_est: num(r.engagements_est), engagement_rate_est: num(r.engagement_rate_est), data_basis: str(r.data_basis) || 'public' });
+        }
+        break;
+      case 'leads':
+        for (const r of t.rows) {
+          if (!str(r.lead_id)) continue;
+          const stage = (LEAD_STAGES as readonly string[]).includes(str(r.stage)) ? (str(r.stage) as LeadStage) : 'New';
+          leads.push({ lead_id: str(r.lead_id), created_at: day(r.created_at), source_content_id: str(r.source_content_id), source_title: str(r.source_title), platform: str(r.platform), channel_type: str(r.channel_type), utm_campaign: str(r.utm_campaign), company_domain: str(r.company_domain), stage, est_value_eur: num(r.est_value_eur) });
+        }
+        break;
       case 'post_mapping':
         for (const r of t.rows) mapping.set(`${str(r.platform)}:${str(r.native_id)}`, str(r.content_group_id));
         break;
@@ -196,7 +213,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   // drop metric rows whose content is missing
   const metrics = [...acc.metrics.values()].filter((m) => acc.content.has(m.content_id));
   if (metrics.length === 0) report.warnings.push('No usable metric rows were found.');
-  return { dataset: { content: [...acc.content.values()], metrics }, report };
+  return { dataset: { content: [...acc.content.values()], metrics, competitors, leads }, report };
 }
 
 export function emptyDataset(): UnifiedDataset {
@@ -208,7 +225,11 @@ export function mergeDatasets(a: UnifiedDataset, b: UnifiedDataset): UnifiedData
   for (const c of b.content) content.set(c.content_id, c);
   const metrics = new Map(a.metrics.map((m) => [`${m.content_id}|${m.date}`, m]));
   for (const m of b.metrics) metrics.set(`${m.content_id}|${m.date}`, m);
-  return { content: [...content.values()], metrics: [...metrics.values()] };
+  const byKey = <T,>(xs: T[], k: (x: T) => string) => new Map(xs.map((x) => [k(x), x]));
+  const comp = byKey([...(a.competitors ?? []), ...(b.competitors ?? [])], (x) => `${x.competitor}|${x.platform}|${x.post_id}`);
+  // leads: a stage edited by the user in `a` wins over a re-import of the same lead_id
+  const leads = byKey([...(b.leads ?? []), ...(a.leads ?? [])], (x) => x.lead_id);
+  return { content: [...content.values()], metrics: [...metrics.values()], competitors: [...comp.values()], leads: [...leads.values()] };
 }
 
 export { CONTENT_COLUMNS, METRIC_COLUMNS };

@@ -45,9 +45,41 @@ export interface MetricRow {
   currency: string;
 }
 
+export interface CompetitorPost {
+  competitor: string;
+  platform: string;
+  post_id: string;
+  theme: string;
+  format: string;
+  published_at: string;
+  caption: string;
+  impressions_est: number;
+  engagements_est: number;
+  engagement_rate_est: number;
+  data_basis: string;
+}
+
+export const LEAD_STAGES = ['New', 'Contacted', 'Qualified', 'Won', 'Lost'] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+
+export interface Lead {
+  lead_id: string;
+  created_at: string;
+  source_content_id: string;
+  source_title: string;
+  platform: string;
+  channel_type: string;
+  utm_campaign: string;
+  company_domain: string;
+  stage: LeadStage;
+  est_value_eur: number;
+}
+
 export interface UnifiedDataset {
   content: ContentRow[];
   metrics: MetricRow[];
+  competitors?: CompetitorPost[];
+  leads?: Lead[];
 }
 
 export const CONTENT_COLUMNS: (keyof ContentRow)[] = [
