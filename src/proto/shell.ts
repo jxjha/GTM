@@ -49,6 +49,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
     <div class="fbar" id="fbar"></div>
     <div class="badge-local" id="localBadge"></div>
     <p class="note" id="note" hidden></p>
+    <div class="tiles" id="tiles"></div>
     <div class="grid2">
       <div class="card sq"><h3 id="barTitle"></h3><p class="sub" id="barSub"></p><div id="mleg"></div><div id="bars"></div></div>
       <div class="card sq"><h3 id="lineTitle"></h3><p class="sub" id="lineSub"></p><div id="refLine"></div><div class="legend" id="legend"></div><div class="chartbox" id="chart"></div></div>

@@ -180,7 +180,7 @@ function fromComments(t: RawTable, acc: Partial2, platform: 'instagram' | 'faceb
       seen.add(commentId);
     }
     const postUrl = str(r.post_url) || str(r.url);
-    const handle = platform === 'instagram' ? str(r.post_user) : (postUrl.match(platform === 'tiktok' ? /@([^/?#]+)/ : /facebook\.com\/([^/?#]+)/)?.[1] ?? '');
+    const handle = platform === 'instagram' ? str(r.post_user) : (postUrl.match(platform === 'tiktok' ? /@([^/?#]+)/ : /facebook\.com\/(?!(?:reel|reels|watch|videos|share|permalink\.php|photo|photo\.php|story\.php)\b)([^/?#]+)/)?.[1] ?? '');
     const cid = `${platform}:${postId}`;
     const m = emptyMetric(cid, date, platform, 'organic');
     m.comments = 1;
@@ -258,7 +258,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
         for (const r of t.rows) mapping.set(`${str(r.platform)}:${str(r.native_id)}`, str(r.content_group_id));
         break;
       default:
-        report.skipped.push({ table: t.name, reason: 'Columns not recognised (GA4/Webflow sheets arrive in a later release).' });
+        report.skipped.push({ table: t.name, reason: 'Columns not recognised. Keep the header row of a platform export (Instagram, LinkedIn, YouTube, Meta Ads, X, or a comment export). GA4 and Webflow files are not supported yet.' });
         continue;
     }
     report.imported.push({ table: t.name, source: kind, rows: t.rows.length });

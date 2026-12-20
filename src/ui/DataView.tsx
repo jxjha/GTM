@@ -63,6 +63,19 @@ export function DataView({ app }: { app: AppApi }) {
       </section>
 
       <section className="card sq">
+        <h3>Where to get the files</h3>
+        <p className="cs">No account or API key needed. Export from each platform, drop the files above, and you can ask questions straight away. Menu names change now and then; look for "Export" or "Download" next to the analytics table.</p>
+        {[
+          ['Instagram', 'Meta Business Suite → Insights → Content → Export data (CSV).'],
+          ['LinkedIn', 'Page admin view → Analytics → Updates (or Content) → Export (Excel).'],
+          ['YouTube', 'YouTube Studio → Analytics → Advanced mode → Export current view (CSV).'],
+          ['Meta Ads', 'Ads Manager → Reports → Export (CSV or Excel), with the Day breakdown on. Or use the live connection below.'],
+          ['X, Facebook, TikTok', 'Their analytics export, or a public dataset sample such as Bright Data\'s (post-level X files and comment-level Instagram, Facebook and TikTok files are understood).'],
+        ].map(([n, t]) => <details key={n} style={{ margin: '4px 0' }}><summary style={{ cursor: 'pointer' }}>{n}</summary><p className="cs" style={{ margin: '4px 0 6px 14px' }}>{t}</p></details>)}
+        <p className="cs" style={{ marginTop: 8 }}>Not recognised? Each sheet is matched by its column names, so keep the header row. Banner rows above the header are skipped. Several files can be dropped at once.</p>
+      </section>
+
+      <section className="card sq">
         <h3>What's on this device</h3>
         {dataset.metrics.length === 0 ? <p className="muted small">Nothing imported yet.</p> : (
           <>
