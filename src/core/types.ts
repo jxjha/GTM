@@ -1,4 +1,4 @@
-export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow'] as const;
+export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow', 'facebook', 'tiktok', 'x'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
@@ -7,6 +7,9 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   youtube: 'YouTube',
   meta_ads: 'Meta Ads',
   webflow: 'Webflow',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+  x: 'X',
 };
 
 export type Channel = 'all' | 'organic' | 'paid';

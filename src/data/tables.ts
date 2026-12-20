@@ -38,7 +38,7 @@ export function tableFromGrid(name: string, grid: Cell[][]): RawTable | null {
 }
 
 export function parseCsvText(name: string, text: string): RawTable[] {
-  const res = Papa.parse<Cell[]>(text.replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy', dynamicTyping: true });
+  const res = Papa.parse<Cell[]>(text.replace(/^\uFEFF/, ''), { skipEmptyLines: 'greedy', dynamicTyping: false });
   const t = tableFromGrid(name, res.data);
   return t ? [t] : [];
 }

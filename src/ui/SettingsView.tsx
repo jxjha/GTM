@@ -28,13 +28,6 @@ export function SettingsView({ app }: { app: AppApi }) {
       <p className="sub">Your keys and data belong to you. Nothing here is sent to the app's author.</p>
 
       <section className="card sq">
-        <h3>Appearance</h3>
-        <div className="seg" style={{ marginTop: 8 }} role="group" aria-label="Theme">
-          {(['auto', 'light', 'dark'] as const).map((t) => <button key={t} aria-pressed={prefs.theme === t} onClick={() => app.setPrefs({ theme: t })}>{t === 'auto' ? 'System' : t[0].toUpperCase() + t.slice(1)}</button>)}
-        </div>
-      </section>
-
-      <section className="card sq">
         <h3>Answer engine</h3>
         <p className="cs">Works fully without any API: questions are parsed with built-in rules and takeaways come from templates. Optionally add your own model key for freer questions and better wording.</p>
         <div className="row">

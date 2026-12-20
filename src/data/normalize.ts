@@ -2,11 +2,16 @@ import type { CompetitorPost, ContentRow, Lead, LeadStage, MetricRow, Platform, 
 import { CONTENT_COLUMNS, LEAD_STAGES, METRIC_COLUMNS, PLATFORMS } from '../core/types';
 import type { RawTable } from './tables';
 
-export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'unsupported';
+export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'unsupported';
 
 const has = (t: RawTable, ...cols: string[]) => cols.every((c) => t.columns.includes(c));
 
 export function detectSource(t: RawTable): SourceKind {
+  // Bright Data style exports (public social media dataset samples): post-level X, and comment-level Instagram / Facebook / TikTok
+  if (has(t, 'user_posted', 'date_posted', 'likes', 'views')) return 'x_posts';
+  if (has(t, 'commenter_user_name', 'comment_text', 'post_id')) return 'tiktok_comments';
+  if (has(t, 'comment_user', 'comment', 'post_id')) return 'instagram_comments';
+  if (has(t, 'comment_text', 'post_id', 'comment_id')) return 'facebook_comments';
   if (has(t, 'competitor', 'post_id', 'theme')) return 'competitors';
   if (has(t, 'lead_id', 'stage')) return 'leads';
   if (has(t, 'content_id', 'engagements', 'impressions')) return 'unified_metrics';
@@ -27,7 +32,8 @@ const num = (v: unknown): number => {
   }
   return 0;
 };
-const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
+const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim().replace(/^"+|"+$/g, '').trim());
+const nullish = (v: unknown): boolean => ['', 'null', '[]', '{}', 'undefined'].includes(str(v));
 const day = (v: unknown): string => {
   const s = str(v);
   const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
@@ -136,6 +142,56 @@ function fromYouTube(t: RawTable, acc: Partial2) {
   }
 }
 
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** One post per row, as exported from X (Twitter). Account names and avatars are never imported. */
+function fromX(t: RawTable, acc: Partial2) {
+  for (const r of t.rows) {
+    const id = str(r.id);
+    const date = day(r.date_posted);
+    if (!id || !date) continue;
+    const cid = `x:${id}`;
+    const m = emptyMetric(cid, date, 'x', 'organic');
+    m.impressions = num(r.views);
+    m.likes = num(r.likes);
+    m.comments = num(r.replies);
+    m.shares = num(r.reposts) + num(r.quotes);
+    m.saves = num(r.bookmarks);
+    m.engagements = m.likes + m.comments + m.shares + m.saves;
+    const format = !nullish(r.videos) ? 'VIDEO' : !nullish(r.photos) ? 'IMAGE' : 'TEXT';
+    put(acc, { content_id: cid, platform: 'x', channel_type: 'organic', format, title: clip(str(r.description) || `X post ${id}`, 80), permalink: str(r.url), published_at: date }, m);
+  }
+}
+
+/**
+ * Comment-level exports (one row per comment) become one post per post_id with one metric row per day.
+ * Impressions are not in these files, so rates are unavailable; each comment counts as one engagement, plus its likes.
+ */
+function fromComments(t: RawTable, acc: Partial2, platform: 'instagram' | 'facebook' | 'tiktok') {
+  const seen = new Set<string>();
+  for (const r of t.rows) {
+    const postId = str(r.post_id);
+    const date = day(r.comment_date ?? r.date_created);
+    if (!postId || !date) continue;
+    const commentId = str(r.comment_id);
+    if (commentId) {
+      if (seen.has(commentId)) continue; // exports repeat comments across pages
+      seen.add(commentId);
+    }
+    const postUrl = str(r.post_url) || str(r.url);
+    const handle = platform === 'instagram' ? str(r.post_user) : (postUrl.match(platform === 'tiktok' ? /@([^/?#]+)/ : /facebook\.com\/([^/?#]+)/)?.[1] ?? '');
+    const cid = `${platform}:${postId}`;
+    const m = emptyMetric(cid, date, platform, 'organic');
+    m.comments = 1;
+    m.likes = num(r.likes_number ?? r.num_likes);
+    m.engagements = 1 + m.likes;
+    const format = platform === 'tiktok' ? 'VIDEO' : /\/(reel|reels|videos|watch)\b/.test(postUrl) ? 'REEL' : 'POST';
+    const label = platform === 'tiktok' ? 'TikTok' : platform === 'facebook' ? 'Facebook' : 'Instagram';
+    put(acc, { content_id: cid, platform, channel_type: 'organic', format, title: `${label} post${handle ? ` by ${handle}` : ''} #${postId.slice(-6)}`, permalink: postUrl, published_at: day(r.post_date_created) || date }, m);
+  }
+}
+
 function fromUnified(contentT: RawTable[], metricT: RawTable[], acc: Partial2) {
   for (const t of contentT)
     for (const r of t.rows) {
@@ -179,6 +235,10 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
       case 'meta_ads': fromMetaAds(t, acc); break;
       case 'linkedin': fromLinkedIn(t, acc); break;
       case 'youtube': fromYouTube(t, acc); break;
+      case 'x_posts': fromX(t, acc); break;
+      case 'instagram_comments': fromComments(t, acc, 'instagram'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
+      case 'facebook_comments': fromComments(t, acc, 'facebook'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
+      case 'tiktok_comments': fromComments(t, acc, 'tiktok'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
       case 'unified_content': uc.push(t); break;
       case 'unified_metrics': um.push(t); break;
       case 'competitors':

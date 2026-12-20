@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { PLATFORM_LABEL } from '../core/types';
 import type { AppApi } from '../state';
-import { platformColor } from './charts';
+const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
 
 export function DataView({ app }: { app: AppApi }) {
   const { dataset, lastReport, secrets } = app;

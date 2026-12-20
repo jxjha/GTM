@@ -11,15 +11,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "read-excel-file": "^9.3.30",
-    "write-excel-file": "^4.1.21"
+    "read-excel-file": "^9.3.30"
   },
   "devDependencies": {
-    "@duckdb/node-api": "^2.0.1-r.1",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
