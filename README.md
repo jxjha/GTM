@@ -44,7 +44,7 @@ Click **Data → Load sample workbook** to try it with `public/sample/mock-data.
 
 ## Features (per the PRD)
 
-- **Ask:** chat to filters to answer; editable chips; per-platform/combined toggle; click a thumbnail to focus the charts; in combined view cross-posts merge into one card via `content_group_id`.
+- **Ask:** four pages (Overview, Charts, All posts, Summary); up to 4 metrics at once; headline tiles with change vs the previous period; editable report title, Save / Save as new; export to PDF (print), Excel (one sheet per table) or a static HTML report; chat to filters to answer; editable chips; per-platform/combined toggle; click a thumbnail to focus the charts; in combined view cross-posts merge into one card via `content_group_id`.
 - **Saved reports:** save a view, re-run it from the sidebar, export/import as JSON.
 - **Planner:** what worked by theme/format, a calendar, and an expected engagement *range* (p25..p75 of similar past posts, refuses below 3 posts), plus evidence-based nudges.
 - **Competitors:** you vs competitor estimates by theme/format/platform; gaps; manual entry. Always labelled as estimates.

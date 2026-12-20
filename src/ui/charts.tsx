@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { formatValue, type MetricId } from '../core/metrics';
+import { METRICS, formatValue, type MetricId } from '../core/metrics';
 import { PLATFORM_LABEL, type Platform } from '../core/types';
 import type { Row } from '../data/engine';
 
+const METRIC_LABEL = Object.fromEntries(Object.entries(METRICS).map(([k, v]) => [k, v.label])) as Record<MetricId, string>;
 export const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
 export const labelOf = (k: string) => PLATFORM_LABEL[k as Platform] ?? k;
 
@@ -99,6 +100,34 @@ export function BarChart({ rows, by, metric, currency }: { rows: Row[]; by: stri
           <span className="val">{formatValue(metric, vals[i], currency)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+export const METRIC_COLORS = ['var(--m1)', 'var(--m2)', 'var(--m3)', 'var(--m4)'];
+
+/** One block per breakdown row, one thin bar per selected metric (each scaled to its own max since units differ). */
+export function GroupedBars({ rows, by, metrics, currency }: { rows: Row[]; by: string; metrics: MetricId[]; currency: string }) {
+  if (!rows.length) return <p className="muted small">No data in this window.</p>;
+  const max = metrics.map((m) => Math.max(1e-9, ...rows.map((r) => (r[m] === null ? 0 : Number(r[m])))));
+  return (
+    <div>
+      {metrics.length > 1 && <div className="legend" style={{ marginTop: 0, marginBottom: 10 }}>{metrics.map((m, j) => <span key={m}><i className="dot" style={{ background: METRIC_COLORS[j % 4] }} />{METRIC_LABEL[m]}</span>)}</div>}
+      <div className="bars" role="list">
+        {rows.map((r) => (
+          <div key={String(r[by])} role="listitem" style={{ display: 'grid', gap: 4 }}>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', fontSize: 13 }}>
+              <span className="lbl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{by === 'platform' && <i className="dot" style={{ background: platformColor(String(r[by])) }} />}{labelOf(String(r[by]))}</span>
+              <span className="num" style={{ fontWeight: 600 }}>{metrics.map((m) => formatValue(m, r[m] === null ? null : Number(r[m]), currency)).join(' · ')}</span>
+            </div>
+            {metrics.map((m, j) => (
+              <span className="trk" key={m} style={{ height: 8, background: 'var(--line)', borderRadius: 99, overflow: 'hidden', display: 'block' }}>
+                <span style={{ display: 'block', height: '100%', borderRadius: 99, width: `${r[m] === null ? 0 : Math.max(2, (Number(r[m]) / max[j]) * 100)}%`, background: metrics.length > 1 ? METRIC_COLORS[j % 4] : by === 'platform' ? platformColor(String(r[by])) : 'var(--accent)' }} />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
