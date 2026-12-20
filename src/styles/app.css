@@ -510,3 +510,41 @@ td .spark{width:64px!important;height:18px!important;margin-left:6px}
 .wor{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:16px 0 12px}
 .wor::before,.wor::after{content:"";flex:1;height:1px;background:var(--line)}
 @media (max-width:640px){.connect .cbtns{grid-template-columns:1fr}}
+
+/* ---------- motion (Apple HIG motion principles) ----------
+   Purposeful: motion only explains a change (where a page came from, what opened, what was pressed).
+   Brief: 120 to 360 ms. Physical: spring curves that settle, never bounce for show.
+   Interruptible: CSS transitions retarget mid-flight. Respectful: Reduce Motion turns it all off (rule near the top). */
+:root{
+  --dur-1:120ms; --dur-2:220ms; --dur-3:360ms;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  /* critically damped spring (response .35s), sampled for CSS */
+  --ease-spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 15.5%,.938 20.7%,1.017 25.3%,1.042 29.9%,1.032 35.6%,1.006 46%,.998 56%,1.001 74%,1);
+}
+/* press feedback: everything tappable gives a little under the finger */
+:is(button,.chip,.pc,.ri,.sbtn,.btn,.cbtn,.tchip,.pf,.send):not(:disabled){transition:transform var(--dur-1) var(--ease-out),background-color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out),opacity var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out)}
+:is(button,.chip,.ri,.sbtn,.btn,.cbtn,.tchip,.pf,.send):not(:disabled):active{transform:scale(.97)}
+.pc:not(:disabled):active{transform:scale(.98)}
+.pc:hover{transform:translateY(-2px)}
+/* pages: slide in from the side you are moving towards */
+@keyframes pgf{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes pgb{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.pg{animation:pgin var(--dur-3) var(--ease-spring)}
+[data-dir="f"] .pg{animation-name:pgf}
+[data-dir="b"] .pg{animation-name:pgb}
+/* sheets and enlarged charts grow from slightly smaller; the backdrop only fades */
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes sheetin{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+.sheet-scrim,.zoomv{animation:fade var(--dur-2) var(--ease-out)}
+.sheet,.zoomv>*{animation:sheetin var(--dur-3) var(--ease-spring)}
+/* drawers on small screens move like iOS sheets */
+@media (max-width:1180px){.side,.chat{transition:transform var(--dur-3) var(--ease-spring)}}
+/* chat: each new message rises into place */
+@keyframes msgin{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.msg{animation:msgin var(--dur-3) var(--ease-spring);transform-origin:bottom left}
+.msg.u{transform-origin:bottom right}
+/* toast and selected segment settle with the spring */
+#toast{transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-3) var(--ease-spring)}
+.tabs button,.seg button,.tg button,.pdots button{transition:background-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out),transform var(--dur-1) var(--ease-out)}
+/* highlight and dimming fade instead of snapping */
+.dimmed{transition:opacity var(--dur-2) var(--ease-out)}
