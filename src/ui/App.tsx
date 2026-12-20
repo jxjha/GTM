@@ -25,11 +25,12 @@ export function App() {
     <div className={`app ${chatOpen ? 'chat-open' : ''}`}>
       <aside className="panel side" aria-label="Sidebar" style={{ background: 'transparent', border: 0 }}>
         <div className="brand"><div className="mark sq">G</div><div><b>GTM Copilot</b><span>{app.dataset.metrics.length ? `${app.dataset.content.length} posts · to ${app.asOf}` : 'No data yet'}</span></div></div>
-        <div className="sl" style={{ paddingTop: 0 }}>Saved reports</div>
+        <button className="btn sq" style={{ margin: '0 8px 6px', textAlign: 'left' }} onClick={() => void app.newReport()}>+ New report</button>
+        <div className="sl">Saved reports</div>
         <nav className="nav" aria-label="Saved reports" style={{ overflow: 'auto', maxHeight: '34%' }}>
-          {app.reports.length === 0 && <span className="small muted" style={{ padding: '4px 14px' }}>Use “Save view” on the Ask tab.</span>}
+          {app.reports.length === 0 && <span className="small muted" style={{ padding: '4px 14px' }}>Use Save on the Ask tab.</span>}
           {app.reports.map((r) => (
-            <div className="rep sq" key={r.id}>
+            <div className="rep sq" key={r.id} style={app.report.id === r.id ? { background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' } : undefined}>
               <button className="nm" onClick={() => void app.runReport(r)} title={r.name}>{r.name}</button>
               <button className="x" aria-label={`Delete ${r.name}`} onClick={() => app.deleteReport(r.id)}>×</button>
             </div>

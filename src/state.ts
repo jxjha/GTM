@@ -29,6 +29,12 @@ const DEFAULT_PREFS: Prefs = { theme: 'auto', useAi: false, provider: { id: 'ant
 export interface Answer extends AnswerData {
   shape: QueryShape;
   series: Row[];
+  /** every post in scope (up to 100), best first; `top` is its first 8 */
+  posts: Row[];
+  /** one row per platform, all selected metrics */
+  platforms: Row[];
+  /** combined current vs previous for the headline tiles */
+  tiles: Row[];
   takeaways: string[];
   mode: 'rules' | 'llm';
 }
@@ -59,6 +65,8 @@ export function useApp() {
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [plan, setPlan] = useState<PlanItem[]>([]);
+  /** The report currently on screen: null id = unsaved. */
+  const [report, setReport] = useState<{ id: string | null; name: string }>({ id: null, name: '' });
   const idRef = useRef(1);
   /** Session passphrase, memory only; lets the vault be re-sealed after edits without re-prompting. */
   const passRef = useRef<string | null>(null);
@@ -129,14 +137,16 @@ export function useApp() {
       const { fs: clean } = sanitize(fs);
       const by = shape.kind === 'breakdown' ? shape.by : 'platform';
       const q = (s: QueryShape) => filterSetToSQL(clean, s, asOf);
-      const [summary, breakdown, top, series] = await Promise.all([
+      const [summary, breakdown, posts, series, platforms, tiles] = await Promise.all([
         eng.query(q({ kind: 'summary' }).sql),
         eng.query(q({ kind: 'breakdown', by }).sql),
-        eng.query(q({ kind: 'top', limit: 8 }).sql),
+        eng.query(q({ kind: 'top', limit: 100 }).sql),
         eng.query(q({ kind: 'timeseries' }).sql),
+        by === 'platform' ? Promise.resolve(null) : eng.query(q({ kind: 'breakdown', by: 'platform' }).sql),
+        eng.query(filterSetToSQL({ ...clean, view: 'combined' }, { kind: 'summary' }, asOf).sql),
       ]);
       const meta = q({ kind: 'summary' });
-      return { filters: clean, metrics: meta.metrics, asOf, currency, summary, breakdown, breakdownBy: by, top, notes: meta.notes, shape, series };
+      return { filters: clean, metrics: meta.metrics, asOf, currency, summary, breakdown, breakdownBy: by, top: posts.slice(0, 8), posts, platforms: platforms ?? breakdown, tiles, notes: meta.notes, shape, series };
     },
     [asOf, currency],
   );
@@ -264,6 +274,7 @@ export function useApp() {
     setChat([]);
     setReports([]);
     setPlan([]);
+    setReport({ id: null, name: '' });
     setVaultBlob(null);
     passRef.current = null;
     setSecrets(null);
@@ -308,17 +319,37 @@ export function useApp() {
     setReports(rs);
     void kv.set(KEYS.reports, rs);
   };
-  const saveReport = useCallback(
-    (name: string) => {
-      if (!answer) return;
-      persistReports([makeReport(name, filters, answer.shape), ...reports]);
-    },
-    [answer, filters, reports],
-  );
-  const deleteReport = useCallback((id: string) => persistReports(reports.filter((r) => r.id !== id)), [reports]);
+  /** Save over the open report, or create one if it is new. */
+  const saveReport = useCallback(() => {
+    if (!answer) return;
+    const name = report.name.trim() || 'Untitled report';
+    if (report.id && reports.some((r) => r.id === report.id)) {
+      persistReports(reports.map((r) => (r.id === report.id ? { ...r, name, filters: makeReport(name, filters, answer.shape).filters, shape: answer.shape } : r)));
+    } else {
+      const r = makeReport(name, filters, answer.shape);
+      persistReports([r, ...reports]);
+      setReport({ id: r.id, name });
+    }
+  }, [answer, filters, reports, report]);
+  const saveReportAsNew = useCallback(() => {
+    if (!answer) return;
+    const r = makeReport(`${report.name.trim() || 'Untitled report'} (copy)`.slice(0, 80), filters, answer.shape);
+    persistReports([r, ...reports]);
+    setReport({ id: r.id, name: r.name });
+  }, [answer, filters, reports, report.name]);
+  const newReport = useCallback(async () => {
+    setReport({ id: null, name: '' });
+    setTab('ask');
+    await applyFilters(DEFAULT_FILTERS, { kind: 'breakdown', by: 'platform' });
+  }, [applyFilters]);
+  const deleteReport = useCallback((id: string) => {
+    persistReports(reports.filter((r) => r.id !== id));
+    if (report.id === id) setReport({ id: null, name: report.name });
+  }, [reports, report]);
   const runReport = useCallback(
     async (r: SavedReport) => {
       setTab('ask');
+      setReport({ id: r.id, name: r.name });
       await applyFilters(r.filters, r.shape);
     },
     [applyFilters],
@@ -369,7 +400,7 @@ export function useApp() {
 
   return {
     ready, bootError, dataset, asOf, filters, answer, busy, chat, tab, setTab, prefs, setPrefs, vaultBlob, secrets, lastReport,
-    formats, currency, reports, plan, selectContent, saveReport, deleteReport, runReport, exportReportsJson, importReportsJson, addPlan, updatePlan, removePlan, setLeadStage, addCompetitorPost, connectMeta, ask, applyFilters, importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, aiActive: provider !== null,
+    formats, currency, reports, plan, report, setReport, saveReportAsNew, newReport, selectContent, saveReport, deleteReport, runReport, exportReportsJson, importReportsJson, addPlan, updatePlan, removePlan, setLeadStage, addCompetitorPost, connectMeta, ask, applyFilters, importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, aiActive: provider !== null,
     providerId: prefs.provider.id as ProviderId,
   };
 }

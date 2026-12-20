@@ -137,3 +137,45 @@ describe('Meta Ads connector', () => {
     await expect(fetchMetaAds({ accountId: '1234567890', token: 't', since: '2026-12-01', until: '2026-12-19', fetchImpl: f })).rejects.toThrow(/expired/);
   });
 });
+
+import { exportHtml, exportTables, type ExportInput } from '../src/core/export';
+
+describe('export', () => {
+  const d: ExportInput = { title: '<img src=x onerror=alert(1)>', asOf: '2026-12-19', days: 14, currency: 'EUR', metrics: ['er', 'clicks'], breakdownBy: 'platform', breakdown: [{ platform: 'instagram', er: 0.05, clicks: 10 }], posts: [{ title: '<script>x</script>', platform: 'instagram', format: 'REEL', channel: 'organic', er: 0.05, clicks: 10 }], series: [{ date: '2026-12-19', platform: 'instagram', er: 0.05, clicks: 10 }], takeaways: ['A & B'], notes: [] };
+  it('keeps raw numbers in tables', () => {
+    const t = exportTables(d);
+    expect(t.map((x) => x.name)).toEqual(['Takeaways', 'By platform', 'Posts', 'Trend']);
+    expect(t[1].rows[0]).toEqual(['instagram', 0.05, 10]);
+    expect(t[3].header).toEqual(['Date', 'Platform', 'Engagement rate', 'Clicks']);
+  });
+  it('escapes everything in the HTML report and forbids scripts via CSP', () => {
+    const h = exportHtml(d);
+    expect(h).not.toContain('<script>');
+    expect(h).not.toContain('<img src=x');
+    expect(h).toContain('&lt;img src=x');
+    expect(h).toContain("default-src 'none'");
+    expect(h).toContain('A &amp; B');
+  });
+});
+
+import { activeMedia, mediaOf, toggleMedia } from '../src/core/media';
+
+describe('media buckets', () => {
+  const all = ['REEL', 'IMAGE', 'CAROUSEL', 'ARTICLE', 'short'];
+  it('maps formats to buckets', () => {
+    expect(mediaOf('REEL')).toBe('video');
+    expect(mediaOf('short')).toBe('video');
+    expect(mediaOf('CAROUSEL')).toBe('image');
+    expect(mediaOf('ARTICLE')).toBe('text');
+  });
+  it('toggles buckets into a format filter and back', () => {
+    const noText = toggleMedia([], all, 'text');
+    expect(noText.sort()).toEqual(['CAROUSEL', 'IMAGE', 'REEL', 'short']);
+    expect([...activeMedia(noText, all)].sort()).toEqual(['image', 'video']);
+    expect(toggleMedia(noText, all, 'text')).toEqual([]);
+  });
+  it('never turns every bucket off', () => {
+    const onlyVideo = toggleMedia(toggleMedia([], all, 'text'), all, 'image');
+    expect(toggleMedia(onlyVideo, all, 'video')).toEqual(onlyVideo);
+  });
+});

@@ -15,7 +15,8 @@
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "read-excel-file": "^9.3.30"
+    "read-excel-file": "^9.3.30",
+    "write-excel-file": "^4.1.21"
   },
   "devDependencies": {
     "@duckdb/node-api": "^2.0.1-r.1",
