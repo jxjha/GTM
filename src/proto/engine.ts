@@ -108,20 +108,6 @@ function scoped(){
   const from = dayMinus(S.days);
   return M.filter(r => { const c = C[r.id]; return r.d >= from && S.plats.has(c.p) && (S.channel==='all' || c.ch===S.channel) && S.media.has(mediaOf(c)); });
 }
-function prevScoped(){
-  const to = dayMinus(S.days), from = dayMinus(S.days * 2);
-  return M.filter(r => { const c = C[r.id]; return r.d >= from && r.d < to && S.plats.has(c.p) && (S.channel==='all' || c.ch===S.channel) && S.media.has(mediaOf(c)); });
-}
-const spark = (vals, color, w = 64, h = 18) => {
-  if (vals.length < 2 || Math.max(...vals) === Math.min(...vals) && !vals[0]) return '';
-  const mx = Math.max(...vals, 1e-9), mn = Math.min(...vals, 0), X = i => 1 + i/(vals.length - 1)*(w - 2), Y = v => h - 2 - (v - mn)/(mx - mn || 1)*(h - 4);
-  return `<svg class="spk" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${vals.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
-};
-function dailyOf(rows, m){
-  const by = new Map(); rows.forEach(r => { let a = by.get(r.d); if (!a) by.set(r.d, a = []); a.push(r); });
-  const ds = [...by.keys()].sort();
-  return ds.map(d => val(agg(by.get(d), () => 1)[0], m));
-}
 function run(){
   let view = S.view, note = '';
   const bad = S.metrics.filter(m => m==='reach' || m==='impressions');
@@ -222,15 +208,6 @@ function renderAsk(){
   const R = run(), m0 = S.metrics[0];
   $('#note').hidden = !R.note; $('#note').textContent = R.note;
   $('#localBadge').innerHTML = `<i></i><span>Computed on this device from ${R.base.length} rows. No rows leave this device.</span>`;
-  /* headline tiles: value, change against the previous equal window, and a daily sparkline (the pattern Sprout, Metricool and Buffer use) */
-  { const prev = prevScoped(), cur = agg(R.base, () => 1)[0], pa = agg(prev, () => 1)[0];
-    $('#tiles').innerHTML = S.metrics.map((m, j) => {
-      const v = cur ? val(cur, m) : 0, rate = m==='er' || m==='ctr', has = pa && pa.ids.size > 0, pv = has ? val(pa, m) : 0;
-      let d = '<span class="dl">no earlier data</span>';
-      if (has && (rate ? true : pv > 0)){ const diff = rate ? (v - pv)*100 : (v - pv)/pv*100, up = diff >= 0, big = !rate && Math.abs(diff) > 500; d = `<span class="dl ${up ? 'up' : 'dn'}">${up ? '▲' : '▼'} ${big ? '500%+' : Math.abs(diff).toFixed(rate ? 2 : 1) + (rate ? ' pts' : '%')} <small>vs previous ${S.days} days</small></span>`; }
-      const color = S.metrics.length > 1 ? mcol(j) : 'var(--accent)';
-      return `<div class="tile sq" style="--c:${color}"><small><i></i>${METRICS[m]}</small><strong class="num">${fmt(m, v)}</strong>${d}${spark(dailyOf(R.base, m), color, 88, 22)}</div>`;
-    }).join(''); }
   /* thumbnails (all posts, scroll sideways) */
   $('#strip').innerHTML = R.list.slice(0, 30).map(a => {
     const c = C[[...a.ids][0]], extra = S.metrics.slice(1).map((m, j) => `<span style="--c:${mcol(j + 1)}"><i></i>${fmt(m, val(a, m))}</span>`).join('');
@@ -286,10 +263,8 @@ function renderAsk(){
   /* tables */
   const fm = (a, m) => fmt(m, val(a, m));
   $('#postSub').textContent = `${R.list.length} ${R.view==='combined' ? 'posts (merged across platforms)' : 'post and platform pairs'}, ranked by ${METRICS[m0].toLowerCase()}${S.sort==='asc' ? ', least to most' : ''}`;
-  const trendBy = new Map(); R.base.forEach(r => { const k = R.key(r); let a = trendBy.get(k); if (!a) trendBy.set(k, a = new Map()); const x = a.get(r.d) || []; x.push(r); a.set(r.d, x); });
-  const trendOf = a => { const mp = trendBy.get(a.k); return mp ? spark([...mp.keys()].sort().map(d => val(agg(mp.get(d), () => 1)[0], m0)), 'var(--accent)') : ''; };
-  pagedTable('postTbl', 'postNav', `<th>#</th><th>Post</th><th>Platform</th><th>Media</th>${mTh()}${extraM().map(m => `<th>${METRICS[m]}</th>`).join('')}<th>Trend</th>`,
-    R.list.map((a, i) => `<tr><td class="num">${i + 1}</td><td>${esc(a.t)}</td><td>${[...a.plats].map(p => PLAT[p]).join(', ')}</td><td>${MEDIA[mediaOf(C[[...a.ids][0]])]}</td>${S.metrics.map(m => `<td class="num"><b>${fm(a, m)}</b></td>`).join('')}${extraM().map(m => `<td class="num">${fm(a, m)}</td>`).join('')}<td>${trendOf(a)}</td></tr>`), 13);
+    pagedTable('postTbl', 'postNav', `<th>#</th><th>Post</th><th>Platform</th><th>Media</th>${mTh()}${extraM().map(m => `<th>${METRICS[m]}</th>`).join('')}`,
+    R.list.map((a, i) => `<tr><td class="num">${i + 1}</td><td>${esc(a.t)}</td><td>${[...a.plats].map(p => PLAT[p]).join(', ')}</td><td>${MEDIA[mediaOf(C[[...a.ids][0]])]}</td>${S.metrics.map(m => `<td class="num"><b>${fm(a, m)}</b></td>`).join('')}${extraM().map(m => `<td class="num">${fm(a, m)}</td>`).join('')}</tr>`), 13);
   const per = PLATS.filter(p => S.plats.has(p)).map(p => { const a = agg(R.base.filter(r => C[r.id].p === p), () => 1)[0]; return a ? `<tr><td><span style="color:${col(p)}">●</span> ${PLAT[p]}</td>${S.metrics.map(m => `<td class="num"><b>${fm(a, m)}</b></td>`).join('')}<td class="num">${a.ids.size}</td></tr>` : ''; }).join('');
   $('#platTbl').innerHTML = `<thead><tr><th>Platform</th>${mTh()}<th>Posts</th></tr></thead><tbody>${per || '<tr><td colspan="9">Nothing matches these filters.</td></tr>'}</tbody>`;
 

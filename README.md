@@ -31,8 +31,6 @@ Checked against `github.com/luminati-io/Social-media-dataset-samples` (trimmed e
 
 Open the URL: it shows the sample data straight away, no sign-in, no key, no cookie banner. **Data & import** has per-platform export instructions and accepts several raw files at once. Nothing is uploaded.
 
-Borrowed from established social analytics tools, kept in the prototype's look: headline tiles with change against the previous equal period and a daily sparkline (Sprout Social, Metricool, Buffer), a trend sparkline per post in the table (Sprout's post table), best / average / least benchmark lines (Hootsuite-style benchmarking), one colour per metric across tiles, bars, lines and table headers.
-
 ## Honest metrics
 
 - Rates are recomputed from summed numerators and denominators, never averaged.
