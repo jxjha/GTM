@@ -34,4 +34,4 @@ export const kv = {
   },
 };
 
-export const KEYS = { dataset: 'dataset', vault: 'vault', prefs: 'prefs' } as const;
+export const KEYS = { dataset: 'dataset', vault: 'vault', prefs: 'prefs', reports: 'reports', plan: 'plan' } as const;

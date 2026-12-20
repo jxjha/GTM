@@ -4,7 +4,9 @@ import type { AppApi } from '../state';
 import { platformColor } from './charts';
 
 export function DataView({ app }: { app: AppApi }) {
-  const { dataset, lastReport } = app;
+  const { dataset, lastReport, secrets } = app;
+  const [meta, setMeta] = useState({ account: '', token: '', days: 30, remember: false });
+  const [metaMsg, setMetaMsg] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -64,7 +66,7 @@ export function DataView({ app }: { app: AppApi }) {
         <h3>What's on this device</h3>
         {dataset.metrics.length === 0 ? <p className="muted small">Nothing imported yet.</p> : (
           <>
-            <p className="cs">{dataset.content.length} posts · {dataset.metrics.length.toLocaleString()} daily rows · {dates[0]} to {dates[dates.length - 1]}</p>
+            <p className="cs">{dataset.content.length} posts · {(dataset.competitors ?? []).length} competitor posts · {(dataset.leads ?? []).length} leads · {dataset.metrics.length.toLocaleString()} daily rows · {dates[0]} to {dates[dates.length - 1]}</p>
             <div className="row">
               {byPlatform.map(([p, n]) => <span className="chip sq" key={p}><i className="dot" style={{ background: platformColor(p) }} />{PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL] ?? p} · {n}</span>)}
             </div>
@@ -76,8 +78,26 @@ export function DataView({ app }: { app: AppApi }) {
       </section>
 
       <section className="card sq">
-        <h3>Live connections</h3>
-        <p className="cs">Connecting your own accounts (Instagram, LinkedIn, YouTube, Meta Ads, GA4, Webflow) with your own credentials is planned next. Credentials will be stored encrypted in this browser only. File import works today.</p>
+        <h3>Live connection: Meta Ads</h3>
+        <p className="cs">Read-only, with your own access token (needs the ads_read permission). Your browser calls graph.facebook.com directly; the token is never sent anywhere else. Other sources (GA4, LinkedIn, YouTube, Webflow) are still file import.</p>
+        <form onSubmit={(e) => { e.preventDefault(); setMetaMsg(null); void run(async () => {
+          const until = app.asOf || new Date().toISOString().slice(0, 10);
+          const d = new Date(`${until}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - meta.days);
+          const token = meta.token || secrets?.meta_ads || '';
+          const n = await app.connectMeta({ accountId: meta.account, token, since: d.toISOString().slice(0, 10), until });
+          if (meta.remember && secrets && meta.token) await app.saveSecrets({ ...secrets, meta_ads: meta.token });
+          setMeta({ ...meta, token: '' });
+          setMetaMsg(`Imported ${n} ad-day rows.`);
+        }); }}>
+          <div className="grid2">
+            <div className="field"><label htmlFor="ma">Ad account id</label><input id="ma" className="input" placeholder="act_1234567890" value={meta.account} onChange={(e) => setMeta({ ...meta, account: e.target.value })} autoComplete="off" /></div>
+            <div className="field"><label htmlFor="mt">Access token{secrets?.meta_ads ? ' (saved, leave empty to use it)' : ''}</label><input id="mt" className="input" type="password" autoComplete="off" value={meta.token} onChange={(e) => setMeta({ ...meta, token: e.target.value })} /></div>
+            <div className="field"><label htmlFor="md">Days back</label><select id="md" className="input" value={meta.days} onChange={(e) => setMeta({ ...meta, days: Number(e.target.value) })}>{[14, 30, 60, 90].map((d) => <option key={d} value={d}>{d}</option>)}</select></div>
+            <div className="field"><label>Remember token</label><label className="small muted"><input type="checkbox" disabled={!secrets} checked={meta.remember} onChange={(e) => setMeta({ ...meta, remember: e.target.checked })} /> Encrypt it in the vault {secrets ? '' : '(unlock the vault in Settings first)'}</label></div>
+          </div>
+          <button className="btn pri" type="submit" disabled={working || !meta.account || (!meta.token && !secrets?.meta_ads)}>Fetch ad data</button>
+          {metaMsg && <span className="small muted" style={{ marginLeft: 12 }}>{metaMsg}</span>}
+        </form>
       </section>
     </div>
   );

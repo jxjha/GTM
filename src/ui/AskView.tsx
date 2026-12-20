@@ -34,7 +34,10 @@ export function AskView({ app }: { app: AppApi }) {
   return (
     <div className="canvas">
       <h1 className="h1">{answer.metrics.map((x) => METRICS[x].label).join(' · ')}</h1>
-      <p className="sub">Last {answer.filters.days} days to {answer.asOf} · {per ? 'per platform' : 'combined'} · computed on this device</p>
+      <div className="row" style={{ justifyContent: 'space-between', margin: '0 0 20px' }}>
+        <p className="sub" style={{ margin: 0 }}>Last {answer.filters.days} days to {answer.asOf} · {per ? 'per platform' : 'combined'} · computed on this device</p>
+        <button className="btn" onClick={() => { const n = prompt('Name this report', answer.metrics.map((x) => METRICS[x].label).join(' · ')); if (n) app.saveReport(n); }}>Save view</button>
+      </div>
 
       <div className="chips" aria-label="Filters">
         <label className="chip sq" style={{ ['--r' as string]: '10px' }}>
@@ -74,25 +77,33 @@ export function AskView({ app }: { app: AppApi }) {
           </button>
         ))}
       </div>
+      {(filters.content?.length ?? 0) > 0 && <div className="note" role="status" style={{ color: 'var(--ink)', background: 'var(--accent-soft)' }}>Charts are focused on {filters.content!.length} selected post{filters.content!.length > 1 ? 's' : ''}. <button className="btn" style={{ padding: '2px 10px', marginLeft: 8 }} onClick={() => set({ content: [] })}>Clear</button></div>}
       {answer.notes.map((n) => <div className="note" key={n} role="status">{n}</div>)}
 
       <section className="card sq" aria-label="Top content">
         <h3>{filters.sort === 'asc' ? 'Lowest' : 'Top'} content by {METRICS[m].label.toLowerCase()}</h3>
-        <p className="cs">Thumbnails are generated locally; no images are fetched.</p>
+        <p className="cs">{per ? 'Click a card to focus the charts on that post.' : 'Cross-posts are merged into one card; additive metrics are summed, rates recomputed.'} Thumbnails are generated locally.</p>
         {rank.length === 0 ? <p className="muted small">No content matches these filters.</p> : (
           <div className="strip">
-            {rank.map((r, i) => (
-              <article className="thumb sq" key={String(r.content_id)}>
-                <div className="art" style={{ background: `linear-gradient(135deg, ${platformColor(String(r.platform))}, color-mix(in srgb, ${platformColor(String(r.platform))} 55%, #000))` }}>
-                  <span className="rank">#{i + 1}</span>{FORMAT_ICON[String(r.format)] ?? '●'}
-                </div>
-                <div className="meta">
-                  <div className="t" title={String(r.title)}>{String(r.title)}</div>
-                  <div className="v num">{formatValue(m, r[m] === null ? null : Number(r[m]), currency)}</div>
-                  <div className="p">{labelOf(String(r.platform))} · {String(r.format)}</div>
-                </div>
-              </article>
-            ))}
+            {rank.map((r, i) => {
+              const id = String(r.content_id);
+              const on = (filters.content ?? []).includes(id);
+              const plats = String(r.platform).split(',');
+              const first = plats[0];
+              return (
+                <button type="button" className="thumb sq" key={id} aria-pressed={on} onClick={() => app.selectContent(id)} title="Click to focus the charts on this post">
+                  <div className="art" style={{ background: `linear-gradient(135deg, ${platformColor(first)}, color-mix(in srgb, ${platformColor(first)} 55%, #000))` }}>
+                    <span className="rank">#{i + 1}</span>{FORMAT_ICON[String(r.format)] ?? '●'}
+                    {plats.length > 1 && <span className="merged">{plats.length} platforms</span>}
+                  </div>
+                  <div className="meta">
+                    <div className="t">{String(r.title)}</div>
+                    <div className="v num">{formatValue(m, r[m] === null ? null : Number(r[m]), currency)}</div>
+                    <div className="p">{plats.map(labelOf).join(' + ')} · {String(r.format)}</div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

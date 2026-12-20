@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_FILTERS, filterSetToSQL, sanitize, type FilterSet, type QueryShape } from './core/filters';
+import { fetchMetaAds, type MetaOptions } from './connectors/meta';
 import { parseQuestionRules, type ParsedQuestion } from './core/nlp';
+import { exportReports, importReports, makeReport, type SavedReport } from './core/reports';
+import type { PlanItem } from './core/planner';
 import { templatedTakeaways, type AnswerData } from './core/takeaways';
-import type { UnifiedDataset } from './core/types';
+import type { CompetitorPost, LeadStage, UnifiedDataset } from './core/types';
 import { openVault, sealVault, type Secrets, type VaultBlob } from './core/vault';
 import { createBrowserEngine, type QueryEngine, type Row } from './data/engine';
 import { buildDataset, emptyDataset, mergeDatasets, type ImportReport } from './data/normalize';
@@ -13,7 +16,7 @@ import { createProvider } from './llm/providers';
 import { PROVIDERS, type ProviderConfig, type ProviderId } from './llm/types';
 
 export type Theme = 'auto' | 'light' | 'dark';
-export type Tab = 'ask' | 'data' | 'settings';
+export type Tab = 'ask' | 'planner' | 'competitors' | 'leads' | 'data' | 'settings';
 
 export interface Prefs {
   theme: Theme;
@@ -54,6 +57,8 @@ export function useApp() {
   /** Decrypted keys live in memory only, and only while unlocked. */
   const [secrets, setSecrets] = useState<Secrets | null>(null);
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  const [plan, setPlan] = useState<PlanItem[]>([]);
   const idRef = useRef(1);
   /** Session passphrase, memory only; lets the vault be re-sealed after edits without re-prompting. */
   const passRef = useRef<string | null>(null);
@@ -90,7 +95,9 @@ export function useApp() {
     let dead = false;
     (async () => {
       try {
-        const [p, v, ds] = await Promise.all([kv.get<Prefs>(KEYS.prefs), kv.get<VaultBlob>(KEYS.vault), kv.get<UnifiedDataset>(KEYS.dataset)]);
+        const [p, v, ds, rp, pl] = await Promise.all([kv.get<Prefs>(KEYS.prefs), kv.get<VaultBlob>(KEYS.vault), kv.get<UnifiedDataset>(KEYS.dataset), kv.get<SavedReport[]>(KEYS.reports), kv.get<PlanItem[]>(KEYS.plan)]);
+        if (rp) setReports(rp);
+        if (pl) setPlan(pl);
         if (p) setPrefsState({ ...DEFAULT_PREFS, ...p });
         if (v) setVaultBlob(v);
         const eng = await createBrowserEngine();
@@ -255,6 +262,8 @@ export function useApp() {
     await loadInto(emptyDataset());
     setAnswer(null);
     setChat([]);
+    setReports([]);
+    setPlan([]);
     setVaultBlob(null);
     passRef.current = null;
     setSecrets(null);
@@ -286,9 +295,81 @@ export function useApp() {
     setSecrets(null);
   }, []);
 
+
+  const selectContent = useCallback(
+    (id: string) => {
+      const cur = filters.content ?? [];
+      void applyFilters({ ...filters, content: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+    },
+    [filters, applyFilters],
+  );
+
+  const persistReports = (rs: SavedReport[]) => {
+    setReports(rs);
+    void kv.set(KEYS.reports, rs);
+  };
+  const saveReport = useCallback(
+    (name: string) => {
+      if (!answer) return;
+      persistReports([makeReport(name, filters, answer.shape), ...reports]);
+    },
+    [answer, filters, reports],
+  );
+  const deleteReport = useCallback((id: string) => persistReports(reports.filter((r) => r.id !== id)), [reports]);
+  const runReport = useCallback(
+    async (r: SavedReport) => {
+      setTab('ask');
+      await applyFilters(r.filters, r.shape);
+    },
+    [applyFilters],
+  );
+  const exportReportsJson = useCallback(() => exportReports(reports), [reports]);
+  const importReportsJson = useCallback(
+    (json: string) => {
+      const got = importReports(json);
+      persistReports([...got, ...reports]);
+      return got.length;
+    },
+    [reports],
+  );
+
+  const savePlan = (items: PlanItem[]) => {
+    setPlan(items);
+    void kv.set(KEYS.plan, items);
+  };
+  const addPlan = useCallback((p: Omit<PlanItem, 'id'>) => savePlan([...plan, { ...p, id: `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` }]), [plan]);
+  const updatePlan = useCallback((id: string, patch: Partial<PlanItem>) => savePlan(plan.map((p) => (p.id === id ? { ...p, ...patch } : p))), [plan]);
+  const removePlan = useCallback((id: string) => savePlan(plan.filter((p) => p.id !== id)), [plan]);
+
+  /** Lead stage edits and manual competitor posts are local-only changes to the dataset. */
+  const patchDataset = useCallback(
+    async (fn: (d: UnifiedDataset) => UnifiedDataset) => {
+      const next = fn(dataset);
+      setDataset(next);
+      await kv.set(KEYS.dataset, next);
+    },
+    [dataset],
+  );
+  const setLeadStage = useCallback((id: string, stage: LeadStage) => patchDataset((d) => ({ ...d, leads: (d.leads ?? []).map((l) => (l.lead_id === id ? { ...l, stage } : l)) })), [patchDataset]);
+  const addCompetitorPost = useCallback((p: CompetitorPost) => patchDataset((d) => ({ ...d, competitors: [...(d.competitors ?? []), p] })), [patchDataset]);
+
+  const connectMeta = useCallback(
+    async (o: Omit<MetaOptions, 'fetchImpl'>) => {
+      const table = await fetchMetaAds(o);
+      const { dataset: ds, report } = buildDataset([table]);
+      const merged = mergeDatasets(dataset, ds);
+      await kv.set(KEYS.dataset, merged);
+      await loadInto(merged);
+      setAnswer(null);
+      setLastReport(report);
+      return table.rows.length;
+    },
+    [dataset, loadInto],
+  );
+
   return {
     ready, bootError, dataset, asOf, filters, answer, busy, chat, tab, setTab, prefs, setPrefs, vaultBlob, secrets, lastReport,
-    formats, currency, ask, applyFilters, importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, aiActive: provider !== null,
+    formats, currency, reports, plan, selectContent, saveReport, deleteReport, runReport, exportReportsJson, importReportsJson, addPlan, updatePlan, removePlan, setLeadStage, addCompetitorPost, connectMeta, ask, applyFilters, importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, aiActive: provider !== null,
     providerId: prefs.provider.id as ProviderId,
   };
 }

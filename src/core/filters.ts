@@ -11,6 +11,8 @@ export interface FilterSet {
   channel: Channel;
   view: ViewMode;
   sort: 'asc' | 'desc';
+  /** Selected posts (content_id in per-platform view, content_group_id in combined). Empty = all. */
+  content?: string[];
 }
 
 export const DEFAULT_FILTERS: FilterSet = {
@@ -21,6 +23,7 @@ export const DEFAULT_FILTERS: FilterSet = {
   channel: 'all',
   view: 'per',
   sort: 'desc',
+  content: [],
 };
 
 export type QueryShape =
@@ -76,14 +79,16 @@ export function sanitize(fs: FilterSet): { fs: FilterSet; notes: string[] } {
       if (metrics.length === 0) metrics = ['impressions'];
     }
   }
-  return { fs: { ...fs, metrics, platforms: platforms.length ? platforms : [...PLATFORMS] }, notes };
+  const content = (fs.content ?? []).filter((x) => typeof x === 'string' && x.length < 200).slice(0, 50);
+  return { fs: { ...fs, metrics, content, platforms: platforms.length ? platforms : [...PLATFORMS] }, notes };
 }
 
-function where(fs: FilterSet, range: { from: string; to: string }): string {
+function where(fs: FilterSet, range: { from: string; to: string }, withContent = true): string {
   const c: string[] = [`m.date BETWEEN ${lit(range.from)} AND ${lit(range.to)}`];
   if (fs.platforms.length) c.push(`m.platform IN (${fs.platforms.map(lit).join(', ')})`);
   if (fs.channel !== 'all') c.push(`m.channel_type = ${lit(fs.channel)}`);
   if (fs.formats.length) c.push(`c.format IN (${fs.formats.map(lit).join(', ')})`);
+  if (withContent && fs.content?.length) c.push(`${fs.view === 'combined' ? 'c.content_group_id' : 'c.content_id'} IN (${fs.content.map(lit).join(', ')})`);
   return c.join(' AND ');
 }
 
@@ -118,7 +123,13 @@ export function filterSetToSQL(input: FilterSet, shape: QueryShape, asOf: string
     }
     case 'top': {
       const limit = Math.max(1, Math.min(100, Math.floor(shape.limit ?? 10)));
-      sql = `SELECT c.content_id AS content_id, c.title AS title, c.platform AS platform, c.format AS format, c.channel_type AS channel,\n  c.thumbnail_url AS thumbnail_url, c.permalink AS permalink,\n  ${selectMetrics(fs.metrics)}\nFROM ${FROM}\nWHERE ${cur}\nGROUP BY 1, 2, 3, 4, 5, 6, 7\nORDER BY ${sortKey} ${dir} NULLS LAST, 1\nLIMIT ${limit}`;
+      const strip = where(fs, { from: w.from, to: w.to }, false); // the strip always shows every candidate, so a selection can be toggled off
+      if (!per) {
+        // Combined: one card per creative. Cross-posts merge via content_group_id; additive metrics are summed, rates recomputed from sums.
+        sql = `SELECT c.content_group_id AS content_id, MIN(c.title) AS title, STRING_AGG(DISTINCT c.platform, ',' ORDER BY c.platform) AS platform, MIN(c.format) AS format,\n  CASE WHEN COUNT(DISTINCT c.channel_type) > 1 THEN 'mixed' ELSE MIN(c.channel_type) END AS channel, MIN(c.thumbnail_url) AS thumbnail_url, MIN(c.permalink) AS permalink,\n  ${selectMetrics(fs.metrics)}\nFROM ${FROM}\nWHERE ${strip}\nGROUP BY c.content_group_id\nORDER BY ${sortKey} ${dir} NULLS LAST, 1\nLIMIT ${limit}`;
+        break;
+      }
+      sql = `SELECT c.content_id AS content_id, c.title AS title, c.platform AS platform, c.format AS format, c.channel_type AS channel,\n  c.thumbnail_url AS thumbnail_url, c.permalink AS permalink,\n  ${selectMetrics(fs.metrics)}\nFROM ${FROM}\nWHERE ${strip}\nGROUP BY 1, 2, 3, 4, 5, 6, 7\nORDER BY ${sortKey} ${dir} NULLS LAST, 1\nLIMIT ${limit}`;
       break;
     }
     case 'summary': {
