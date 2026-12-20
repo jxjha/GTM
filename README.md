@@ -27,6 +27,10 @@ CSV or Excel. Each file or sheet is matched by its column names:
 
 Checked against `github.com/luminati-io/Social-media-dataset-samples` (trimmed excerpts in `tests/fixtures/brightdata/`).
 
+## First visit, no account
+
+Open the URL: it shows the sample data straight away, no sign-in, no key, no cookie banner. **Data & import** has per-platform export instructions and accepts several raw files at once. Nothing is uploaded.
+
 ## Honest metrics
 
 - Rates are recomputed from summed numerators and denominators, never averaged.

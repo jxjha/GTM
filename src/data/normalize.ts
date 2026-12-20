@@ -180,7 +180,7 @@ function fromComments(t: RawTable, acc: Partial2, platform: 'instagram' | 'faceb
       seen.add(commentId);
     }
     const postUrl = str(r.post_url) || str(r.url);
-    const handle = platform === 'instagram' ? str(r.post_user) : (postUrl.match(platform === 'tiktok' ? /@([^/?#]+)/ : /facebook\.com\/([^/?#]+)/)?.[1] ?? '');
+    const handle = platform === 'instagram' ? str(r.post_user) : (postUrl.match(platform === 'tiktok' ? /@([^/?#]+)/ : /facebook\.com\/(?!(?:reel|reels|watch|videos|share|permalink\.php|photo|photo\.php|story\.php)\b)([^/?#]+)/)?.[1] ?? '');
     const cid = `${platform}:${postId}`;
     const m = emptyMetric(cid, date, platform, 'organic');
     m.comments = 1;
@@ -236,9 +236,9 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
       case 'linkedin': fromLinkedIn(t, acc); break;
       case 'youtube': fromYouTube(t, acc); break;
       case 'x_posts': fromX(t, acc); break;
-      case 'instagram_comments': fromComments(t, acc, 'instagram'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
-      case 'facebook_comments': fromComments(t, acc, 'facebook'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
-      case 'tiktok_comments': fromComments(t, acc, 'tiktok'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates show n/a. Each comment counts as one engagement plus its likes.`); break;
+      case 'instagram_comments': fromComments(t, acc, 'instagram'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
+      case 'facebook_comments': fromComments(t, acc, 'facebook'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
+      case 'tiktok_comments': fromComments(t, acc, 'tiktok'); report.warnings.push(`${t.name}: a comment-level export has no impressions, so rates can't be computed and show 0 (counts like comments and likes work). Each comment counts as one engagement plus its likes.`); break;
       case 'unified_content': uc.push(t); break;
       case 'unified_metrics': um.push(t); break;
       case 'competitors':
@@ -258,7 +258,7 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
         for (const r of t.rows) mapping.set(`${str(r.platform)}:${str(r.native_id)}`, str(r.content_group_id));
         break;
       default:
-        report.skipped.push({ table: t.name, reason: 'Columns not recognised (GA4/Webflow sheets arrive in a later release).' });
+        report.skipped.push({ table: t.name, reason: 'Columns not recognised. Keep the header row of a platform export (Instagram, LinkedIn, YouTube, Meta Ads, X, or a comment export). GA4 and Webflow files are not supported yet.' });
         continue;
     }
     report.imported.push({ table: t.name, source: kind, rows: t.rows.length });

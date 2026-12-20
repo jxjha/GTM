@@ -263,7 +263,7 @@ function renderAsk(){
   /* tables */
   const fm = (a, m) => fmt(m, val(a, m));
   $('#postSub').textContent = `${R.list.length} ${R.view==='combined' ? 'posts (merged across platforms)' : 'post and platform pairs'}, ranked by ${METRICS[m0].toLowerCase()}${S.sort==='asc' ? ', least to most' : ''}`;
-  pagedTable('postTbl', 'postNav', `<th>#</th><th>Post</th><th>Platform</th><th>Media</th>${mTh()}${extraM().map(m => `<th>${METRICS[m]}</th>`).join('')}`,
+    pagedTable('postTbl', 'postNav', `<th>#</th><th>Post</th><th>Platform</th><th>Media</th>${mTh()}${extraM().map(m => `<th>${METRICS[m]}</th>`).join('')}`,
     R.list.map((a, i) => `<tr><td class="num">${i + 1}</td><td>${esc(a.t)}</td><td>${[...a.plats].map(p => PLAT[p]).join(', ')}</td><td>${MEDIA[mediaOf(C[[...a.ids][0]])]}</td>${S.metrics.map(m => `<td class="num"><b>${fm(a, m)}</b></td>`).join('')}${extraM().map(m => `<td class="num">${fm(a, m)}</td>`).join('')}</tr>`), 13);
   const per = PLATS.filter(p => S.plats.has(p)).map(p => { const a = agg(R.base.filter(r => C[r.id].p === p), () => 1)[0]; return a ? `<tr><td><span style="color:${col(p)}">●</span> ${PLAT[p]}</td>${S.metrics.map(m => `<td class="num"><b>${fm(a, m)}</b></td>`).join('')}<td class="num">${a.ids.size}</td></tr>` : ''; }).join('');
   $('#platTbl').innerHTML = `<thead><tr><th>Platform</th>${mTh()}<th>Posts</th></tr></thead><tbody>${per || '<tr><td colspan="9">Nothing matches these filters.</td></tr>'}</tbody>`;
@@ -428,6 +428,7 @@ let reports = loadReports(), activeId = reports[0].id;
 const cur = () => reports.find(r => r.id === activeId) || reports[0];
 const MODE = {ask:'Ask', planner:'Plan', competitors:'Compare', leads:'Leads'};
 $('.brand span').textContent = OPTS.sample ? 'Sample data · ' + dayMinus(14).slice(5).replace('-', '/') + '–' + MAXD.slice(5).replace('-', '/') : (DATA.content.length + ' posts · to ' + MAXD);
+if (OPTS.sample){ $('.sfoot').innerHTML = 'You are looking at <b>sample data</b>. <button type="button" class="lnk" id="useMine">Use my own files</button>'; $('#useMine').onclick = () => OPTS.onData(); }
 $('#btnData').onclick = () => OPTS.onData(); $('#btnSet').onclick = () => OPTS.onSettings();
 function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1600); }
 function renderSide(){
@@ -633,7 +634,7 @@ addEventListener('click', e => {
 })();
 
 readQuestion(DEFAULT_Q); if (!HAS_IMPR) S.metrics = ['engagements']; go();
-bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.'));
+bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates can't be computed and show 0; counts like comments and likes work.'));
 ask(DEFAULT_Q);
 if (innerWidth > 1180) closeDrawers();
   return () => { ac.abort(); const g = document.getElementById('gtip'); if (g) g.remove(); root.innerHTML = ''; };
