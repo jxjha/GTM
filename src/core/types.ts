@@ -1,4 +1,4 @@
-export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow', 'facebook', 'tiktok', 'x', 'website'] as const;
+export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'webflow', 'facebook', 'tiktok', 'x', 'website', 'reddit', 'pinterest', 'threads'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
@@ -11,6 +11,9 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   tiktok: 'TikTok',
   x: 'X',
   website: 'Website',
+  reddit: 'Reddit',
+  pinterest: 'Pinterest',
+  threads: 'Threads',
 };
 
 /** The additive numbers every source maps into. */
@@ -39,6 +42,8 @@ export interface ContentRow {
   avail?: string[];
   /** True when the source holds lifetime totals per post (counted on the publish day), not daily numbers. */
   lifetime?: boolean;
+  /** The account or page that posted it (scraped datasets often hold many accounts). */
+  account?: string;
 }
 
 /** One clean row per post per day (unified schema). */
@@ -98,6 +103,18 @@ export interface UnifiedDataset {
   metrics: MetricRow[];
   competitors?: CompetitorPost[];
   leads?: Lead[];
+  /** Follower counts per account per day, from account-level exports or profile snapshots. */
+  accounts?: AccountRow[];
+}
+
+export interface AccountRow {
+  platform: Platform;
+  account: string;
+  date: string;
+  /** Total followers on that day, when the file says. */
+  followers: number | null;
+  /** Followers gained that day, when the file says. */
+  gained: number | null;
 }
 
 export const CONTENT_COLUMNS: (keyof ContentRow)[] = [

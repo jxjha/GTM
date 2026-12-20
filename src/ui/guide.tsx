@@ -11,6 +11,9 @@ export const SOURCES: { id: string; name: string; file: string; steps: string }[
   { id: 'tiktok', name: 'TikTok', file: 'CSV', steps: 'TikTok Studio on a computer → Analytics → Content → Download data. Video Posts.csv has the per-video numbers.' },
   { id: 'x', name: 'X (Twitter)', file: 'CSV', steps: 'analytics.x.com → Content → Export data (or the older Tweet activity → Export data → By Tweet).' },
   { id: 'meta_ads', name: 'Meta Ads Manager', file: 'CSV or .xlsx', steps: 'Ads Manager → Reports → Export table data, with Breakdown → By time → Day. Any language works.' },
+  { id: 'tiktok', name: 'Follower counts', file: 'CSV', steps: 'TikTok Studio → Analytics → Followers → Download data (Total Followers.csv), or any file with a Date and a Followers column. Shown as follower growth on the Platforms page.' },
+  { id: 'x', name: 'Bright Data or Apify datasets', file: 'JSON, NDJSON, CSV, Parquet, .gz', steps: 'Download the dataset or snapshot as it comes (posts or comments, any platform). Bright Data: Snapshot → Download. Apify: Run → Storage → Export. Nested fields are read without unpacking.' },
+  { id: 'instagram', name: 'Sprout, Hootsuite, Buffer, Metricool', file: 'CSV or .xlsx', steps: 'Export the post performance report. One file with a Network or Platform column is split per platform.' },
   { id: 'website', name: 'Google Analytics 4', file: 'CSV', steps: 'Reports → Engagement → Pages and screens → Share this report → Download file → CSV.' },
 ];
 

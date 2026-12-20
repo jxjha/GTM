@@ -1,6 +1,7 @@
 import Papa from 'papaparse';
 import { readXls, isCfb } from './xls';
 import { isZip, unzip } from './zip';
+import { gunzip, isGzip, isParquet, looksLikeJson, parquetRecords, parseJsonText, tableFromRecords } from './records';
 
 export interface RawTable {
   name: string;
@@ -66,13 +67,22 @@ export function decodeText(b: Uint8Array): string {
 export function parseCsvText(name: string, text: string): RawTable[] {
   text = text.replace(/^\uFEFF/, '');
   // GA4 and some other exports add "# …" comment blocks and can hold several tables; take each block on its own
+  // A "#" line is only a comment when it starts a record: a post text can run over several lines inside quotes and
+  // one of them may well begin with a hashtag (Bright Data's X and TikTok samples do).
   const lines = text.split(/\r?\n/);
-  const meta = lines.filter((l) => l.startsWith('#')).map((l) => l.replace(/^#\s?/, ''));
+  const meta: string[] = [];
   const blocks: string[] = [];
   let curBlock: string[] = [];
+  let inQuotes = false;
   for (const l of lines) {
-    if (l.startsWith('#')) { if (curBlock.some((x) => x.trim())) blocks.push(curBlock.join('\n')); curBlock = []; continue; }
+    if (!inQuotes && l.startsWith('#')) {
+      meta.push(l.replace(/^#\s?/, ''));
+      if (curBlock.some((x) => x.trim())) blocks.push(curBlock.join('\n'));
+      curBlock = [];
+      continue;
+    }
     curBlock.push(l);
+    for (let i = 0; i < l.length; i++) if (l.charCodeAt(i) === 34) inQuotes = !inQuotes;
   }
   if (curBlock.some((x) => x.trim())) blocks.push(curBlock.join('\n'));
   const out: RawTable[] = [];
@@ -108,13 +118,14 @@ const stem = (n: string) => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
 /** Read any supported file from its bytes. Kept free of browser APIs so it runs in tests too. */
 export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: SheetReader): Promise<RawTable[]> {
+  if (isGzip(bytes)) return parseBytes(fileName.replace(/\.gz$/i, ''), await gunzip(bytes), readXlsx);
   const base = stem(fileName);
   const tag = (ts: RawTable[], file = fileName) => ts.map((t) => ({ ...t, file }));
   if (isZip(bytes) && !/\.xlsx$/i.test(fileName)) {
     // a zipped export folder (YouTube Studio, TikTok): read every table inside
     const out: RawTable[] = [];
     for (const e of await unzip(bytes)) {
-      if (!/\.(csv|tsv|txt|xlsx|xls)$/i.test(e.name)) continue;
+      if (!/\.(csv|tsv|txt|xlsx|xls|json|jsonl|ndjson|parquet)(\.gz)?$/i.test(e.name)) continue;
       out.push(...(await parseBytes(`${base}/${e.name}`, e.data, readXlsx)).map((t) => ({ ...t, name: `${base} · ${stem(e.name)}`, file: `${fileName}/${e.name}` })));
     }
     if (!out.length) throw new Error(`${fileName}: no CSV or Excel files inside this zip.`);
@@ -122,18 +133,25 @@ export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: 
   }
   if (isZip(bytes)) return tag((await readXlsx(bytes)).map((s) => tableFromGrid(s.sheet, s.data)).filter((t): t is RawTable => t !== null).map((t) => ({ ...t, name: `${base} · ${t.name}` })));
   if (isCfb(bytes)) return tag(readXls(bytes).map((s) => tableFromGrid(s.sheet, s.data)).filter((t): t is RawTable => t !== null).map((t) => ({ ...t, name: `${base} · ${t.name}` })));
+  if (isParquet(bytes)) { const t = tableFromRecords(base, await parquetRecords(bytes)); return t ? tag([t]) : []; }
   const text = decodeText(bytes);
+  if (looksLikeJson(text)) {
+    const t = tableFromRecords(base, parseJsonText(text));
+    if (!t) throw new Error(`${fileName}: no records found in this JSON file.`);
+    return tag([t]);
+  }
   if (/^\s*</.test(text)) {
     const t = tableFromGrid(base, htmlTable(text));
     return t ? tag([t]) : [];
   }
-  if (/\.(json)$/i.test(fileName)) throw new Error(`${fileName}: JSON downloads (like "Download your information") hold no analytics. Use the Insights or Analytics export instead.`);
   return tag(parseCsvText(base, text));
 }
 
+export const ACCEPTED = /\.(csv|tsv|txt|xlsx|xls|zip|json|jsonl|ndjson|parquet|gz)$/i;
+
 /** Browser entry: dynamic import keeps the xlsx reader out of the initial bundle. */
 export async function parseFile(file: File): Promise<RawTable[]> {
-  if (!/\.(csv|tsv|txt|xlsx|xls|zip)$/i.test(file.name)) throw new Error(`${file.name}: use a .csv, .xlsx, .xls or .zip export.`);
+  if (!ACCEPTED.test(file.name)) throw new Error(`${file.name}: use a CSV, Excel, JSON, NDJSON, Parquet or .zip/.gz export.`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   return parseBytes(file.name, bytes, async (b) => {
     const mod = await import('read-excel-file/browser');

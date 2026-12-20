@@ -31,8 +31,11 @@ The files each platform gives you, as they come. Several at once is fine; each f
 | GA4 | Pages and screens → Download (CSV) | per page: views (as impressions), users (as reach), key events |
 | Unified sheets, competitors, leads | see `public/sample/mock-data.xlsx` | |
 | Bright Data samples | X posts; Instagram/Facebook/TikTok comment exports | comments rolled up per post; no impressions, so rates show n/a |
+| Bright Data / Apify datasets | Instagram, TikTok, LinkedIn, YouTube, Facebook, X, Reddit posts as JSON, NDJSON/JSON Lines, CSV, Parquet (each also .gz) | per post: likes, comments, shares, saves, plays/views, account; nested fields flattened |
+| Sprout, Hootsuite, Buffer, Metricool | post performance export with a Network/Platform column | split into one source per platform |
+| Follower counts | e.g. TikTok `Total Followers.csv`, or any Date + Followers (or new followers) file | follower growth per account on the Platforms page |
 
-A metric a file does not have shows **n/a**, never 0. Fixtures for every row above are in `tests/fixtures/exports/` (built from documented column names; replace them with real exports when you have them).
+A metric a file does not have shows **n/a**, never 0. Fixtures for every row above are in `tests/fixtures/exports/` and `tests/fixtures/scrapers/` (the four Bright Data public sample files are kept whole in `tests/fixtures/brightdata/full/`) (built from documented column names; replace them with real exports when you have them).
 
 ## First visit, no account
 
@@ -79,4 +82,4 @@ npm run build      # typecheck + production build into dist/
 
 ## Not yet built
 
-Live GA4 / LinkedIn / YouTube / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server). Follower growth (exports carry it only as account totals).
+Live GA4 / LinkedIn / YouTube / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server).

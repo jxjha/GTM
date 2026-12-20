@@ -4,7 +4,7 @@ import type { AppApi } from '../state';
 import { Receipt, SourceGuide } from './guide';
 
 export const WELCOMED = 'gtm-welcomed';
-export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls,.zip';
+export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls,.zip,.json,.jsonl,.ndjson,.parquet,.gz';
 
 /** First visit: drop your exports, or look around the sample first. Nothing here needs an account or a key. */
 export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) {
@@ -44,7 +44,7 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
           <div className={`drop sq ${over ? 'over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); void read([...e.dataTransfer.files]); }}>
-            <p style={{ margin: '0 0 10px' }}>{working ? <><i className="spinner" /> Reading on this device…</> : ok ? 'Add more files' : 'Drop CSV, Excel (.xlsx, .xls) or YouTube .zip exports here'}</p>
+            <p style={{ margin: '0 0 10px' }}>{working ? <><i className="spinner" /> Reading on this device…</> : ok ? 'Add more files' : 'Drop CSV, Excel, JSON, Parquet or .zip exports here'}</p>
             <div className="row" style={{ justifyContent: 'center' }}>
               <button className={ok ? 'btn' : 'btn pri'} onClick={() => input.current?.click()} disabled={working}>Choose files</button>
               {ok ? <button className="btn pri" onClick={done}>Open my dashboard</button> : <button className="btn" onClick={done} disabled={working}>Explore the sample first</button>}

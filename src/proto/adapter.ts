@@ -8,9 +8,9 @@ import type { ProtoData } from './engine';
 
 export const PLAT_LABELS: Record<string, string> = {
   instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', meta_ads: 'Meta Ads', webflow: 'Webflow',
-  facebook: 'Facebook', tiktok: 'TikTok', x: 'X', website: 'Website',
+  facebook: 'Facebook', tiktok: 'TikTok', x: 'X', website: 'Website', reddit: 'Reddit', pinterest: 'Pinterest', threads: 'Threads',
 };
-export const PLAT_ORDER = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'facebook', 'tiktok', 'x', 'website', 'webflow'];
+export const PLAT_ORDER = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'facebook', 'tiktok', 'x', 'threads', 'reddit', 'pinterest', 'website', 'webflow'];
 
 /** Shape the unified dataset the way the interface reads it. Pure and synchronous, so it is easy to test. */
 export function toProtoData(ds: UnifiedDataset): ProtoData {
@@ -20,5 +20,6 @@ export function toProtoData(ds: UnifiedDataset): ProtoData {
   const m = ds.metrics.map((r) => [r.content_id, r.date, r.impressions, r.reach, r.engagements, r.likes, r.comments, r.shares, r.saves, r.clicks, r.video_views, r.spend, r.conversions, r.avail ? availBits(r.avail) : -1]);
   const comp = (ds.competitors ?? []).map((x) => ({ c: x.competitor, p: x.platform, t: x.theme, f: x.format, d: x.published_at, i: x.impressions_est, e: x.engagements_est }));
   const leads = (ds.leads ?? []).map((l) => ({ id: l.lead_id, d: l.created_at, src: l.source_title, p: l.platform, ch: l.channel_type, co: l.company_domain, s: l.stage as string, v: l.est_value_eur }));
-  return { content, m, comp, leads, themeByGroup };
+  const acc = (ds.accounts ?? []).map((a) => ({ p: a.platform as string, a: a.account, d: a.date, f: a.followers, g: a.gained }));
+  return { content, m, comp, leads, themeByGroup, acc };
 }
