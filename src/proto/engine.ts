@@ -664,6 +664,8 @@ function go(){
 function pgs(){ return [...document.querySelectorAll('#tab-' + S.tab + ' > .pg')]; }
 function showPage(){
   const P = pgs(); S.page = Math.max(0, Math.min(S.page || 0, P.length - 1));
+  /* direction for the page slide: forward from the right, back from the left */
+  const pi = P.findIndex(e => !e.hidden); if (pi >= 0 && pi !== S.page) root.dataset.dir = S.page > pi ? 'f' : 'b'; else delete root.dataset.dir;
   P.forEach((e, i) => { e.hidden = i !== S.page; });
   const n = P.length;
   $('#pager').hidden = n < 2;
