@@ -8,6 +8,10 @@ Local-first by design. There is no backend, no account and no analytics. Files a
 
 It opens on clearly labelled sample data so it is never an empty page. **Data & import** replaces the sample with your own files or a read-only sign-in.
 
+## Sample data by source
+
+Northwind Analytics is a fictional company. There is one sample dataset per source, each shaped like that platform's real export: Instagram, Facebook, LinkedIn, YouTube (table and chart files), TikTok, X, Meta Ads and GA4, in `public/sample/`. The app opens with all of them loaded together so cross-platform comparison works with zero uploads. Pick a single source in the welcome card or in **Data & import**. Sample files load through the same importer as your own files, and the banner always names the sample on screen. It is not a real account.
+
 ## What it does
 
 - **Ask.** "Engagement rate by post, last 2 weeks" sets the report: KPI tiles with change against the previous period, trend and bar charts, best time to post, format mix, hashtags, organic vs paid, platforms side by side, and an all-posts table. Missing metrics show n/a, never 0.
@@ -45,7 +49,7 @@ The files each platform gives you, as they come. Several at once is fine; each f
 | X | analytics.x.com export, and the older Tweet activity export | per post: impressions, engagements, likes, replies, reposts + quotes, clicks |
 | Meta Ads Manager | Reports → Export, Day breakdown (CSV/xlsx, any language) | paid per ad per day: impressions, reach, clicks, spend, results |
 | GA4 | Pages and screens → Download (CSV) | per page: views (as impressions), users (as reach), key events |
-| Unified sheets, competitors, leads | see `public/sample/mock-data.xlsx` | |
+| Unified sheets, competitors, leads | your own workbook with content_id and metric columns | |
 | Bright Data samples | X posts; Instagram/Facebook/TikTok comment exports | comments rolled up per post; no impressions, so rates show n/a |
 | Bright Data / Apify datasets | Instagram, TikTok, LinkedIn, YouTube, Facebook, X, Reddit posts as JSON, NDJSON/JSON Lines, CSV, Parquet (each also .gz) | per post: likes, comments, shares, saves, plays/views, account; nested fields flattened |
 | Sprout, Hootsuite, Buffer, Metricool | post performance export with a Network/Platform column | split into one source per platform |

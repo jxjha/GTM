@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PLAT_LABELS, PLAT_ORDER, toProtoData } from '../proto/adapter';
 import { mountProto } from '../proto/engine';
 import { readWithModel } from '../proto/model';
+import { sampleLabel } from '../sample';
 import { useApp } from '../state';
 import { DataView } from './DataView';
 import { SettingsView } from './SettingsView';
@@ -29,7 +30,7 @@ export function App() {
   useEffect(() => {
     if (!app.ready || !root.current || data.m.length === 0) return;
     return mountProto(root.current, {
-      data, sample: app.isSample, platLabels: PLAT_LABELS, order: PLAT_ORDER,
+      data, sample: app.isSample, sampleLabel: sampleLabel(app.sampleSource), platLabels: PLAT_LABELS, order: PLAT_ORDER,
       onData: () => setSheet('data'), onSettings: () => setSheet('settings'),
       readWithModel: async (q, maxDays) => {
         if (!provider.current) return null;

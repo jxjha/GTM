@@ -349,6 +349,7 @@ main h2{font-size:16px;margin:0 0 2px}
 .mod .note.ok{background:color-mix(in srgb,var(--good) 14%,transparent)}
 .mod .t{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}
 .mod .t td,.mod .t th{padding:6px 8px 6px 0;border-top:1px solid var(--line);text-align:left}
+.mod .chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
 .mod .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:4px 10px;font-size:12px;border-radius:12px;color:var(--ink)}
 .mod .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .mod .num{font-variant-numeric:tabular-nums;text-align:right}

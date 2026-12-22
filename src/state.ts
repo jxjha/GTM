@@ -7,6 +7,7 @@ import { buildDataset, emptyDataset, mergeDatasets, type ImportReport } from './
 import { KEYS, kv } from './data/store';
 import { parseFile } from './data/tables';
 import { createProvider } from './llm/providers';
+import { sampleFiles, type SampleSource } from './sample';
 import { PROVIDERS, type ProviderConfig, type ProviderId } from './llm/types';
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -24,8 +25,9 @@ export function useApp() {
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
   const [dataset, setDataset] = useState<UnifiedDataset>(emptyDataset());
-  /** true while the bundled sample workbook is what's on screen (nothing imported yet) */
+  /** true while a bundled sample dataset is what's on screen (nothing imported yet) */
   const [isSample, setIsSample] = useState(false);
+  const [sampleSource, setSampleSource] = useState<SampleSource>('all');
   /** bumps whenever the dataset changes so the interface re-mounts on the new numbers */
   const [rev, setRev] = useState(0);
   const [prefs, setPrefsState] = useState<Prefs>(DEFAULT_PREFS);
@@ -45,16 +47,22 @@ export function useApp() {
     });
   }, []);
 
-  const install = useCallback((ds: UnifiedDataset, sample: boolean) => {
+  const install = useCallback((ds: UnifiedDataset, sample: boolean, source: SampleSource = 'all') => {
     setDataset(ds);
     setIsSample(sample);
+    if (sample) setSampleSource(source);
     setRev((r) => r + 1);
   }, []);
 
-  const readSample = useCallback(async () => {
-    const res = await fetch(`${import.meta.env.BASE_URL}sample/mock-data.xlsx`);
-    const file = new File([await res.blob()], 'mock-data.xlsx');
-    const { dataset: ds, report } = buildDataset(await parseFile(file));
+  /** Sample files go through the same importer as user files, so the demo exercises the real code path. */
+  const readSample = useCallback(async (source: SampleSource = 'all') => {
+    const files = await Promise.all(sampleFiles(source).map(async (name) => {
+      const res = await fetch(`${import.meta.env.BASE_URL}sample/${name}`);
+      if (!res.ok) throw new Error(`Sample file ${name} could not be loaded.`);
+      return new File([await res.blob()], name);
+    }));
+    const tables = (await Promise.all(files.map(parseFile))).flat();
+    const { dataset: ds, report } = buildDataset(tables);
     return { ds, report };
   }, []);
 
@@ -65,7 +73,7 @@ export function useApp() {
         if (p) setPrefsState({ ...DEFAULT_PREFS, ...p });
         if (v) setVaultBlob(v);
         if (ds && ds.metrics.length) install(ds, false);
-        else install((await readSample()).ds, true); // open on the sample so the app is never an empty page
+        else install((await readSample('all')).ds, true, 'all'); // open on all sample sources so comparison works with zero uploads
         setReady(true);
       } catch (e) {
         setBootError(e instanceof Error ? e.message : String(e));
@@ -92,10 +100,10 @@ export function useApp() {
     [install, isSample],
   );
 
-  const loadSample = useCallback(async () => {
-    const { ds, report } = await readSample();
+  const loadSample = useCallback(async (source: SampleSource = 'all') => {
+    const { ds, report } = await readSample(source);
     await kv.del(KEYS.dataset);
-    install(ds, true);
+    install(ds, true, source);
     setLastReport(report);
     return report;
   }, [install, readSample]);
@@ -103,7 +111,7 @@ export function useApp() {
   const wipeData = useCallback(async () => {
     await kv.del(KEYS.dataset);
     for (const k of ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1']) localStorage.removeItem(k);
-    install((await readSample()).ds, true);
+    install((await readSample('all')).ds, true, 'all');
     setLastReport(null);
   }, [install, readSample]);
 
@@ -115,7 +123,7 @@ export function useApp() {
     setVaultBlob(null);
     setPrefsState(DEFAULT_PREFS);
     setLastReport(null);
-    install((await readSample()).ds, true);
+    install((await readSample('all')).ds, true, 'all');
   }, [install, readSample]);
 
   const saveSecrets = useCallback(async (next: Secrets, passphrase?: string) => {
@@ -178,7 +186,7 @@ export function useApp() {
   const asOf = useMemo(() => dataset.metrics.reduce((a, m) => (m.date > a ? m.date : a), ''), [dataset]);
 
   return {
-    ready, bootError, dataset, isSample, rev, asOf, prefs, setPrefs, vaultBlob, secrets, lastReport, provider,
+    ready, bootError, dataset, isSample, sampleSource, rev, asOf, prefs, setPrefs, vaultBlob, secrets, lastReport, provider,
     aiActive: provider !== null, providerId: prefs.provider.id as ProviderId,
     importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, connectMeta, connectTables,
   };

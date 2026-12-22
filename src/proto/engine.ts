@@ -19,6 +19,7 @@ export interface ProtoData {
 export interface ProtoOpts {
   data: ProtoData;
   sample: boolean;
+  sampleLabel?: string;
   platLabels: Record<string, string>;
   order: string[];
   onData: () => void;
@@ -700,7 +701,7 @@ let reports = loadReports(), activeId = reports[0].id;
 const cur = () => reports.find(r => r.id === activeId) || reports[0];
 const MODE = {ask:'Ask', planner:'Plan', competitors:'Compare', leads:'Leads'};
 $('.brand span').textContent = OPTS.sample ? 'Sample data · ' + dayMinus(14).slice(5).replace('-', '/') + '–' + MAXD.slice(5).replace('-', '/') : (DATA.content.length + ' posts · to ' + MAXD);
-if (OPTS.sample){ const sb = $('#sbanner'); sb.hidden = false; sb.innerHTML = `<div class="sbt"><b>You are looking at sample data.</b> Drop your own exports from Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Meta Ads or GA4 to see your numbers. Files are read on this device and never uploaded.</div><button type="button" class="sbtn pri sq" id="sbUse">Use my own files</button><button type="button" class="sbx" id="sbX" aria-label="Hide this message">×</button>`; $('#sbUse').onclick = () => OPTS.onData(); $('#sbX').onclick = () => { sb.hidden = true; fit(); }; }
+if (OPTS.sample){ const sb = $('#sbanner'); sb.hidden = false; sb.innerHTML = `<div class="sbt"><b>You are looking at ${esc(OPTS.sampleLabel || 'sample data')}.</b> Not a real account. Drop your own exports from Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Meta Ads or GA4 to see your numbers. Files are read on this device and never uploaded.</div><button type="button" class="sbtn pri sq" id="sbUse">Use my own files</button><button type="button" class="sbx" id="sbX" aria-label="Hide this message">×</button>`; $('#sbUse').onclick = () => OPTS.onData(); $('#sbX').onclick = () => { sb.hidden = true; fit(); }; }
 if (OPTS.sample){ $('.sfoot').innerHTML = 'You are looking at <b>sample data</b>. <button type="button" class="lnk" id="useMine">Use my own files</button>'; $('#useMine').onclick = () => OPTS.onData(); }
 $('#btnData').onclick = () => OPTS.onData(); $('#btnSet').onclick = () => OPTS.onSettings();
 function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1600); }

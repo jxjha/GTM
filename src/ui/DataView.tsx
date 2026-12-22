@@ -3,6 +3,7 @@ import { PLATFORM_LABEL } from '../core/types';
 import type { AppApi } from '../state';
 import { Connect } from './Connect';
 import { Receipt, SourceGuide } from './guide';
+import { SamplePicker } from './SamplePicker';
 import { ACCEPT } from './Welcome';
 const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
 
@@ -52,12 +53,17 @@ export function DataView({ app }: { app: AppApi }) {
           <p style={{ margin: '0 0 10px' }} aria-live="polite">{working ? <><i className="spinner" /> Reading…</> : 'Drop files here'}</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <button className="btn pri" onClick={() => input.current?.click()} disabled={working}>Choose files</button>
-            <button className="btn" onClick={() => void run(app.loadSample)} disabled={working}>Load sample workbook</button>
           </div>
           <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void run(() => app.importFiles(f)); }} />
         </div>
         {err && <div className="note" role="alert" style={{ marginTop: 12 }}>{err}</div>}
         {lastReport && <Receipt report={lastReport} />}
+      </section>
+
+      <section className="card sq">
+        <h3>Sample data by source</h3>
+        <p className="cs">Northwind Analytics is a fictional company. Each sample is shaped like that platform's real export and loads through the same importer as your files. Pick one source, or all of them to compare across platforms.</p>
+        <SamplePicker current={app.isSample ? app.sampleSource : null} disabled={working} onPick={(src) => void run(() => app.loadSample(src))} />
       </section>
 
       <section className="card sq">

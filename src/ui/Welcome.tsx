@@ -3,6 +3,7 @@ import type { ImportReport } from '../data/normalize';
 import type { AppApi } from '../state';
 import { Connect } from './Connect';
 import { Receipt, SourceGuide } from './guide';
+import { SamplePicker } from './SamplePicker';
 
 export const WELCOMED = 'gtm-welcomed';
 export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls,.zip,.json,.jsonl,.ndjson,.parquet,.gz';
@@ -64,6 +65,9 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
 
           {!ok && (
             <>
+              <h3 className="wh">Or explore sample data</h3>
+              <p className="cs">One fictional company, Northwind Analytics, in each platform's real export shape.</p>
+              <SamplePicker current={app.isSample ? app.sampleSource : null} disabled={working} onPick={(src) => { setWorking(true); void app.loadSample(src).then(done).catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setWorking(false)); }} />
               <h3 className="wh">Where to get each file</h3>
               <SourceGuide />
             </>
