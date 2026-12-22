@@ -1,11 +1,12 @@
 export const SHELL = `<div class="scrim" id="scrim"></div>
 <div class="app">
   <aside class="side" id="side" aria-label="Reports">
-    <div class="brand"><div class="mark sq">G</div><div><b>GTM Copilot</b><span>Sample data · Dec 6–19</span></div></div>
+    <div class="brand"><div class="mark sq">G</div><div><b>GTM Copilot</b><span>Social, ads and web analytics</span></div></div>
     <button class="newr sq" id="newR" type="button">+ New report</button>
     <div class="sl">Saved reports</div>
     <nav id="rlist"></nav>
-    <div class="dsbar"><button class="newr sq" id="btnData" type="button">Data &amp; import</button><button class="newr sq" id="btnSet" type="button">Settings &amp; keys</button></div>
+    <div class="dsbar"><button class="newr sq" id="btnData" type="button">Data &amp; import</button><button class="newr sq" id="btnGuide" type="button">Guide</button><button class="newr sq" id="btnSet" type="button">Settings &amp; keys</button></div>
+    <div class="uisize" role="group" aria-label="Interface size"><span>Size</span><button type="button" data-size="s" aria-label="Small interface">S</button><button type="button" data-size="m" aria-label="Medium interface">M</button><button type="button" data-size="l" aria-label="Large interface">L</button><button type="button" data-size="xl" aria-label="Extra large interface">XL</button></div>
     <div class="tg" role="group" aria-label="Colour theme">
       <button type="button" data-th="auto" aria-label="Match system" title="Match system"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
       <button type="button" data-th="light" aria-label="Light" title="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -19,6 +20,7 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
       <button class="ib sq" id="btnSide" type="button">Reports</button>
       <nav class="tabs sq" role="tablist" aria-label="Modes">
         <button class="sq" role="tab" data-tab="ask">Ask</button>
+        <button class="sq" role="tab" data-tab="content">Content</button>
         <button class="sq" role="tab" data-tab="planner">Planner</button>
         <button class="sq" role="tab" data-tab="competitors">Competitors</button>
         <button class="sq" role="tab" data-tab="leads">Leads</button>
@@ -86,6 +88,21 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
       <div class="card sq"><h3>Takeaway</h3><p class="sub">Written from the numbers on the other pages</p><div class="take sq" id="take"></div></div>
     </div>
     <div class="card sq about"><h3>About these numbers</h3><p class="sub">Why figures can differ between platforms and views</p><div id="about"></div></div>
+  </div>
+</section>
+
+<!-- CONTENT -->
+<section id="tab-content" hidden>
+  <div class="pg" data-t="One post, every platform">
+  <h2>One post, every platform</h2>
+  <p class="ask-s">The same post on Instagram, YouTube, TikTok, LinkedIn, Facebook or X is one item here, with each platform underneath. Engagements add up. Reach and impressions stay per platform, because the same person can see it twice.</p>
+  <div id="reviewQ"></div>
+  <div class="card sq"><div class="chead"><div><h3>Content items</h3><p class="sub" id="contentSub"></p></div></div><div id="contentList"></div></div>
+  </div>
+  <div class="pg" data-t="Tags">
+  <h2>Tags</h2>
+  <p class="ask-s">Auto-tags come from the caption: theme, format, hook, call to action and campaign hashtags. Add your own tags on any content item. This table ranks tags across all platforms together.</p>
+  <div class="card sq"><h3>Tag performance</h3><p class="sub">Combined engagements and median engagement rate per content item. Rate is n/a where a file has no impressions.</p><div class="tblw"><table class="tbl" id="tagTbl"></table></div></div>
   </div>
 </section>
 

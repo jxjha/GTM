@@ -2,6 +2,7 @@ import type { AccountRow, CompetitorPost, ContentRow, Lead, LeadStage, MetricRow
 import { CONTENT_COLUMNS, LEAD_STAGES, METRIC_COLUMNS, PLATFORMS } from '../core/types';
 import type { RawTable } from './tables';
 import { readExports, type ExportResult } from './exports';
+import { groupContent } from '../core/identity';
 
 export type SourceKind = 'instagram' | 'meta_ads' | 'linkedin' | 'youtube' | 'x_posts' | 'instagram_comments' | 'facebook_comments' | 'tiktok_comments' | 'unified_content' | 'unified_metrics' | 'post_mapping' | 'competitors' | 'leads' | 'platform_export' | 'sample_dupe' | 'unsupported';
 
@@ -46,7 +47,6 @@ const day = (v: unknown): string => {
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 };
 const hourOf = (v: unknown): number | null => { const m = str(v).match(/[T ](\d{2}):\d{2}/); return m ? +m[1] : null; };
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export interface ImportedTable {
   table: string;
@@ -337,10 +337,16 @@ export function buildDataset(tables: RawTable[]): { dataset: UnifiedDataset; rep
   settleExports(pending, acc);
   fromUnified(uc, um, acc);
 
-  // cross-platform grouping: explicit mapping first, else same normalised title = same creative
-  for (const c of acc.content.values()) {
+  // Content identity: explicit mapping first, else deterministic matching
+  // (title/caption similarity, publish window, duration). See core/identity.ts.
+  const rows = [...acc.content.values()];
+  const { groupOf } = groupContent(rows.map((c) => ({
+    id: c.content_id, platform: c.platform, title: c.title, caption: c.caption,
+    published_at: c.published_at, format: c.format, duration_sec: c.duration_sec,
+  })));
+  for (const c of rows) {
     const native = c.content_id.slice(c.content_id.indexOf(':') + 1);
-    c.content_group_id = mapping.get(`${c.platform}:${native}`) || c.content_group_id || `CG-${slug(c.title).slice(0, 40)}`;
+    c.content_group_id = mapping.get(`${c.platform}:${native}`) || (c.content_group_id && !c.content_group_id.startsWith('CG-') ? c.content_group_id : '') || groupOf.get(c.content_id) || c.content_id;
   }
   // drop metric rows whose content is missing
   const metrics = [...acc.metrics.values()].filter((m) => acc.content.has(m.content_id));
@@ -362,7 +368,15 @@ export function mergeDatasets(a: UnifiedDataset, b: UnifiedDataset): UnifiedData
   // leads: a stage edited by the user in `a` wins over a re-import of the same lead_id
   const leads = byKey([...(b.leads ?? []), ...(a.leads ?? [])], (x) => x.lead_id);
   const acct = byKey([...(a.accounts ?? []), ...(b.accounts ?? [])], (x) => `${x.platform}|${x.account}|${x.date}`);
-  return { content: [...content.values()], metrics: [...metrics.values()], competitors: [...comp.values()], leads: [...leads.values()], accounts: [...acct.values()] };
+  const merged = [...content.values()];
+  const { groupOf } = groupContent(merged.map((c) => ({
+    id: c.content_id, platform: c.platform, title: c.title, caption: c.caption,
+    published_at: c.published_at, format: c.format, duration_sec: c.duration_sec,
+  })));
+  for (const c of merged) {
+    if (!c.content_group_id || c.content_group_id.startsWith('CG-')) c.content_group_id = groupOf.get(c.content_id) || c.content_id;
+  }
+  return { content: merged, metrics: [...metrics.values()], competitors: [...comp.values()], leads: [...leads.values()], accounts: [...acct.values()] };
 }
 
 export { CONTENT_COLUMNS, METRIC_COLUMNS };

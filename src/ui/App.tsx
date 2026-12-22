@@ -7,8 +7,9 @@ import { useApp } from '../state';
 import { DataView } from './DataView';
 import { SettingsView } from './SettingsView';
 import { Welcome, WELCOMED } from './Welcome';
+import { GuideView } from './guide';
 
-type Sheet = null | 'data' | 'settings';
+type Sheet = null | 'data' | 'settings' | 'guide';
 
 export function App() {
   const app = useApp();
@@ -31,7 +32,7 @@ export function App() {
     if (!app.ready || !root.current || data.m.length === 0) return;
     return mountProto(root.current, {
       data, sample: app.isSample, sampleLabel: sampleLabel(app.sampleSource), platLabels: PLAT_LABELS, order: PLAT_ORDER,
-      onData: () => setSheet('data'), onSettings: () => setSheet('settings'),
+      onData: () => setSheet('data'), onSettings: () => setSheet('settings'), onGuide: () => setSheet('guide'),
       readWithModel: async (q, maxDays) => {
         if (!provider.current) return null;
         const ctl = new AbortController();
@@ -62,9 +63,9 @@ export function App() {
       {welcome && app.ready && !sheet && <Welcome app={app} onClose={() => setWelcome(false)} />}
       {sheet && (
         <div className="sheet-scrim" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
-          <div className="sheet sq" role="dialog" aria-modal="true" aria-label={sheet === 'data' ? 'Data' : 'Settings'}>
+          <div className="sheet sq" role="dialog" aria-modal="true" aria-label={sheet === 'data' ? 'Data' : sheet === 'guide' ? 'Guide' : 'Settings'}>
             <button className="sheet-x" aria-label="Close" autoFocus onClick={() => setSheet(null)}>×</button>
-            <div className="mod">{sheet === 'data' ? <DataView app={app} /> : <SettingsView app={app} />}</div>
+            <div className="mod">{sheet === 'data' ? <DataView app={app} /> : sheet === 'guide' ? <GuideView /> : <SettingsView app={app} />}</div>
           </div>
         </div>
       )}

@@ -62,3 +62,16 @@ describe('per-source sample data', () => {
     expect(dataset.content).toHaveLength(97);
   });
 });
+
+describe('sample content identity', () => {
+  it('the same sample post merges across platforms with zero uploads', () => {
+    const { dataset } = load('all');
+    const byGroup = new Map<string, typeof dataset.content>();
+    for (const c of dataset.content) byGroup.set(c.content_group_id, [...(byGroup.get(c.content_group_id) ?? []), c]);
+    const multi = [...byGroup.values()].filter((g) => new Set(g.map((c) => c.platform)).size > 1);
+    // The bundled sample repeats titles across sources on purpose, so the merge must be visible.
+    expect(multi.length).toBeGreaterThanOrEqual(5);
+    const widest = Math.max(...multi.map((g) => new Set(g.map((c) => c.platform)).size));
+    expect(widest).toBeGreaterThanOrEqual(4);
+  });
+});

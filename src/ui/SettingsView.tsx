@@ -27,6 +27,20 @@ export function SettingsView({ app }: { app: AppApi }) {
       <h1 className="h1">Settings</h1>
       <p className="sub">Your keys and data belong to you. Nothing here is sent to the app's author.</p>
 
+
+      <section className="card sq">
+        <h3>Interface size</h3>
+        <p className="cs">Make everything bigger or smaller. Remembered on this device.</p>
+        <div className="uisize" role="group" aria-label="Interface size" style={{ margin: 0 }}>
+          {(['s', 'm', 'l', 'xl'] as const).map((z) => (
+            <button key={z} type="button" aria-pressed={(document.documentElement.dataset.uiSize || 'm') === z}
+              onClick={() => { document.documentElement.dataset.uiSize = z; try { localStorage.setItem('gtm-ui-size', z); } catch { /* blocked */ } setMsg({ ok: true, t: `Interface size ${z.toUpperCase()}.` }); }}>
+              {z.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="card sq">
         <h3>Answer engine</h3>
         <p className="cs">Works fully without any API: questions are parsed with built-in rules and takeaways come from templates. Optionally add your own model key for freer questions and better wording.</p>

@@ -75,3 +75,45 @@ export function Receipt({ report }: { report: ImportReport }) {
     </div>
   );
 }
+
+/** Shown wherever a person might reach for real credentials. */
+export function DemoNote() {
+  return (
+    <p className="demo-note" role="note">
+      <b>Demo build.</b> GTM Analytics Copilot here is a case-study demo running on dummy sample data. Sign-in is not switched on, so the Google and Facebook buttons stay greyed out. <b>Do not enter your real credentials anywhere.</b> File import works: exports are read in your browser and never uploaded.
+    </p>
+  );
+}
+
+/** Plain-language guide to the basics. */
+export function GuideView() {
+  return (
+    <div className="canvas guide-body">
+      <h1 className="h1">Guide</h1>
+      <p className="sub">GTM Analytics Copilot in plain language. Five minutes, no jargon.</p>
+      <DemoNote />
+      <h3>What GTM Analytics Copilot does</h3>
+      <p>GTM Analytics Copilot puts your social numbers from every platform into one place and answers questions about them. The same post on Instagram, YouTube, TikTok, LinkedIn, Facebook and X counts as one post, with each platform shown underneath. That is the whole idea: one post, every platform.</p>
+      <p>Scope, honestly: this covers social, ads and web analytics, with leads tied to content. It is on the road to a fuller GTM view. It does not claim pipeline or revenue coverage it does not have.</p>
+      <h3>Sample data or your data</h3>
+      <p>The app opens on sample data for Northwind Analytics, a fictional company. A banner at the top says so. Nothing on screen is a real account. To see your own numbers, open Data and import and drop in the export files each platform gives you. Your files replace the sample.</p>
+      <h3>How to import</h3>
+      <p>Each platform hides its export in a different menu. These are the exact paths:</p>
+      <SourceGuide />
+      <p>Drop several files at once. Each file is matched by its column names, and a receipt shows what was read and what is missing. A metric a file does not have shows as n/a, never as 0.</p>
+      <h3>One post, every platform</h3>
+      <p>Open the Content tab. GTM Analytics Copilot recognises the same post across platforms by its title and caption, when it was published, and video length where the file says. Clear matches merge on their own. Close calls wait in a short review queue: you tap Same post or Different, and the answer is remembered. Any source can be split back out, so merging is never final.</p>
+      <p>Engagements add up across platforms. Reach and impressions do not, because the same person can see a post twice. Those stay per platform, always.</p>
+      <h3>Tags</h3>
+      <p>Tags are added for you from the caption: theme, format, hook, call to action and campaign hashtags. You can add your own tag on any content item in the Content tab. The Tags page ranks every tag across all platforms together, so you can see what kind of post actually works, not just where.</p>
+      <h3>Asking questions</h3>
+      <p>Type a question in the chat, for example "engagement rate by post, last 2 weeks" or "combined clicks, organic only". The report rebuilds itself around the question. You can also use the filter bar directly, and save any view as a report on the left.</p>
+      <h3>Size and theme</h3>
+      <p>If the interface feels small, use the Size control in the sidebar: S, M, L or XL. Your choice is remembered on this device. The theme buttons next to it switch between light, dark and matching your system.</p>
+      <h3>Privacy</h3>
+      <p>There is no server and no account. Files are read in your browser, stored on this device, and every calculation runs in the page. Nothing is uploaded, and the author never receives your data. Delete everything any time in Data and import.</p>
+      <h3>About this demo</h3>
+      <p>This is a demo and case-study build. The numbers you see first are dummy data. Sign-in with Google or Facebook is built but not switched on for this site, which is why those buttons are greyed out. Do not enter real credentials anywhere. File import is the working path, and it is safe to try with your own exports because they never leave your browser.</p>
+    </div>
+  );
+}

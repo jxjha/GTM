@@ -5,10 +5,11 @@
  * and driven by the user's imported dataset instead of baked-in mock rows. Everything runs on this device.
  */
 import { SHELL } from './shell';
+import { autoTags, groupContent } from '../core/identity';
 import CSS_TEXT from '../styles/app.css?raw';
 
 export interface ProtoData {
-  content: { id: string; g: string; p: string; ch: string; f: string; t: string; d: string; a?: number; h?: number | null; cap?: string; lt?: boolean; u?: string }[];
+  content: { id: string; g: string; p: string; ch: string; f: string; t: string; d: string; a?: number; h?: number | null; cap?: string; lt?: boolean; u?: string; dur?: number | null }[];
   m: (string | number)[][];
   comp: { c: string; p: string; t: string; f: string; d: string; i: number; e: number }[];
   leads: { id: string; d: string; src: string; p: string; ch: string; co: string; s: string; v: number }[];
@@ -24,6 +25,7 @@ export interface ProtoOpts {
   order: string[];
   onData: () => void;
   onSettings: () => void;
+  onGuide?: () => void;
   /** Optional model-backed reader; resolves to a partial state patch or null to fall back to the built-in rules. */
   readWithModel?: (q: string, maxDays: number) => Promise<any | null>;
 }
@@ -60,6 +62,19 @@ const MAXD = DATA.m.reduce((a, r) => r[1] > a ? r[1] : a, '0000-00-00');
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const C = {}; DATA.content.forEach(c => C[c.id] = c);
+/* Content identity: one post, every platform. Decisions the person made
+   (merge, split, not the same, manual tags) live on this device only. */
+const IDKEY = 'gtm-identity-v1';
+const IDD = (() => { try { const r = JSON.parse(localStorage.getItem(IDKEY)); if (r && typeof r === 'object') return {merge:[], split:[], reject:[], tags:{}, ...r}; } catch(e){} return {merge:[], split:[], reject:[], tags:{}}; })();
+const saveIDD = () => { try { localStorage.setItem(IDKEY, JSON.stringify(IDD)); } catch(e){} };
+let REVIEW = [];
+function applyIdentity(){
+  const res = groupContent(DATA.content.map(c => ({id:c.id, platform:c.p, title:c.t, caption:c.cap, published_at:c.d, format:c.f, duration_sec:c.dur ?? null})), IDD);
+  DATA.content.forEach(c => { c.g = res.groupOf.get(c.id) || c.id; });
+  REVIEW = res.review;
+}
+applyIdentity();
+const tagsOf = ids => { const out = new Set(); ids.forEach(id => { const c = C[id]; autoTags({title:c.t, caption:c.cap, format:c.f}).forEach(t => out.add(t)); (IDD.tags[id] || []).forEach(t => out.add(t)); }); return [...out].sort(); };
 const ALLB = 2047;
 const M = DATA.m.filter(r => C[r[0]]).map(r => ({id:r[0], d:r[1], impr:r[2], reach:r[3], eng:r[4], likes:r[5], com:r[6], sh:r[7], saves:r[8], clicks:r[9], views:r[10], spend:r[11], conv:r[12], a:(typeof r[13] === 'number' && r[13] >= 0 ? r[13] : (C[r[0]].a ?? ALLB))}));
 /* which metrics each platform's files report, for tooltips and n/a reasons */
@@ -87,7 +102,7 @@ const mcol = j => MCOL[j % 4];
 const PHEX = {instagram:'#A21CAF', linkedin:'#2867B2', youtube:'#E0352B', meta_ads:'#1877F2', x:'#52525B', tiktok:'#0D9488', facebook:'#B45309', website:'#4D7C0F', reddit:'#EA580C', pinterest:'#BE123C', threads:'#18181B'};
 const MHEX = ['#5B5BD6','#0E9F8E','#E0900B','#6BA32A'];
 const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
-const S = {tab:'ask', metrics:['er'], days:14, plats:new Set(PLATS), media:new Set(ALLM), channel:'all', view:'per', sort:'desc', sortBy:null, sel:new Set(), page:0, msOpen:false, prev:false, lineMode:'panels', q:'', hl:null,
+const S = {tab:'ask', metrics:['er'], days:14, plats:new Set(PLATS), media:new Set(ALLM), channel:'all', view:'combined', sort:'desc', sortBy:null, sel:new Set(), page:0, msOpen:false, prev:false, lineMode:'panels', q:'', hl:null,
   get metric(){ return this.metrics[0]; }, set metric(v){ this.metrics = [v]; }};
 let ALLROWS = false;
 
@@ -100,7 +115,7 @@ function readQuestion(q){
   q = q.toLowerCase().trim();
   const fresh = /^(show me|show|compare|which|what|how|give me|new|reset|list|combined)\b/.test(q);
   const add = /^(add|also|plus|include|and)\b/.test(q), drop = /^(remove|drop|without|exclude)\b/.test(q);
-  if (fresh){ S.days = 14; S.channel = 'all'; S.view = 'per'; S.sort = 'desc'; S.sortBy = null; S.hl = null; S.plats = new Set(PLATS); S.media = new Set(ALLM); S.metrics = ['er']; }
+  if (fresh){ S.days = 14; S.channel = 'all'; S.view = 'combined'; S.sort = 'desc'; S.sortBy = null; S.hl = null; S.plats = new Set(PLATS); S.media = new Set(ALLM); S.metrics = ['er']; }
   const n0 = S.plats.size;
   const mix = (cur, got) => add ? [...new Set([...cur, ...got])] : drop ? cur.filter(x => !got.includes(x)) : got;
   const ms = metricsIn(q); if (ms.length) S.metrics = mix(S.metrics, ms).slice(0, 4); if (!S.metrics.length) S.metrics = ['er'];
@@ -648,14 +663,61 @@ function renderLeads(){
   $('#srcs').innerHTML = `<div class="src h"><span>Content</span><span>Leads</span><span>Won</span><span>Won value</span></div>` + Object.entries(m).sort((a,b) => b[1].n - a[1].n).map(([k,o]) => `<div class="src"><span>${esc(k)}</span><span class="num">${o.n}</span><span class="num">${o.w}</span><span class="num">${o.v ? eur(o.v) : '-'}</span></div>`).join('');
 }
 
+
+/* ---------- content identity + tags ---------- */
+function contentGroups(){
+  const rows = scoped();
+  const byGroup = agg(rows, r => C[r.id].g);
+  return byGroup.map(a => {
+    const ids = [...a.ids];
+    const sources = ids.map(id => {
+      const sa = agg(rows.filter(r => r.id === id), () => 1)[0];
+      return {id, c:C[id], a:sa};
+    }).filter(x => x.a).sort((x, y) => vz(val(y.a, 'engagements')) - vz(val(x.a, 'engagements')));
+    return {a, ids, sources, best:sources[0], tags:tagsOf(ids)};
+  }).sort((x, y) => vz(val(y.a, 'engagements')) - vz(val(x.a, 'engagements')));
+}
+function renderContent(){
+  const groups = contentGroups();
+  const multi = groups.filter(g => g.sources.length > 1).length;
+  $('#contentSub').textContent = groups.length + ' content items in the last ' + S.days + ' days, ' + multi + ' of them on more than one platform. Ranked by combined engagements.';
+  const rq = $('#reviewQ');
+  if (REVIEW.length){
+    rq.innerHTML = '<div class="card sq reviewq"><h3>Same content?</h3><p class="sub">These look alike but not alike enough to merge on their own. Your answer is remembered on this device.</p>' +
+      REVIEW.slice(0, 6).map((p, i) => { const a = C[p.a], b = C[p.b]; if (!a || !b) return '';
+        return '<div class="rqrow"><div><b>' + esc(a.t) + '</b><small>' + PLAT[a.p] + ' · ' + a.d + '</small></div><span class="rqscore num">' + Math.round(p.score * 100) + '% match</span><div><b>' + esc(b.t) + '</b><small>' + PLAT[b.p] + ' · ' + b.d + '</small></div><div class="rqbtns"><button type="button" class="sbtn pri sq" data-merge="' + i + '">Same post</button><button type="button" class="sbtn sq" data-reject="' + i + '">Different</button></div></div>'; }).join('') + '</div>';
+    rq.querySelectorAll('[data-merge]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.merge]; IDD.merge.push([p.a, p.b]); IDD.split = IDD.split.filter(id => id !== p.a && id !== p.b); saveIDD(); applyIdentity(); renderContent(); toast('Merged into one content item'); });
+    rq.querySelectorAll('[data-reject]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.reject]; IDD.reject.push([p.a, p.b]); saveIDD(); applyIdentity(); renderContent(); });
+  } else rq.innerHTML = '';
+  $('#contentList').innerHTML = groups.slice(0, 40).map((g, gi) => {
+    const best = g.best;
+    const srcRows = g.sources.map(x => '<tr' + (best && x.id === best.id && g.sources.length > 1 ? ' class="bestsrc"' : '') + '><td><span style="color:' + col(x.c.p) + '">●</span> ' + PLAT[x.c.p] + (best && x.id === best.id && g.sources.length > 1 ? ' <b class="besttag">best</b>' : '') + '</td><td class="num">' + fmt('engagements', val(x.a, 'engagements')) + '</td><td class="num">' + fmt('er', val(x.a, 'er')) + '</td><td class="num">' + fmt('impressions', val(x.a, 'impressions')) + '</td><td class="num">' + fmt('reach', val(x.a, 'reach')) + '</td><td>' + (g.sources.length > 1 ? '<button type="button" class="lnk" data-split="' + esc(x.id) + '">Split out</button>' : '') + '</td></tr>').join('');
+    return '<details class="citem sq"' + (gi === 0 ? ' open' : '') + '><summary><span class="ct"><b>' + esc(g.a.t) + '</b><small>' + g.sources.map(x => PLAT[x.c.p]).join(' · ') + '</small></span><span class="cnum num"><b>' + fmt('engagements', val(g.a, 'engagements')) + '</b><small>combined engagements</small></span>' +
+      (best && g.sources.length > 1 ? '<span class="cbest">Best on <b>' + PLAT[best.c.p] + '</b></span>' : '') + '</summary>' +
+      '<div class="cbody"><div class="tagrow">' + g.tags.map(t => '<span class="tagchip sq">' + esc(t) + '</span>').join('') + '</div>' +
+      '<form class="tagform" data-g="' + gi + '"><input name="tag" placeholder="Add a tag, e.g. launch-week" aria-label="Add a tag" maxlength="40"><button type="submit" class="sbtn sq">Add tag</button></form>' +
+      '<div class="tblw"><table class="tbl"><thead><tr><th>Source</th><th>Engagements</th><th>Engagement rate</th><th>Impressions</th><th>Reach</th><th></th></tr></thead><tbody>' + srcRows + '</tbody></table></div>' +
+      '<p class="sub tight">Reach and impressions are per platform only. They are never added up, because the same person can see the post twice.</p></div></details>';
+  }).join('') || '<p class="sub">No content in this range.</p>';
+  document.querySelectorAll('[data-split]').forEach(btn => btn.onclick = () => { if (!IDD.split.includes(btn.dataset.split)) IDD.split.push(btn.dataset.split); saveIDD(); applyIdentity(); renderContent(); toast('Split into its own item. Merge it back from the review queue if that was wrong.'); });
+  document.querySelectorAll('.tagform').forEach(f => f.onsubmit = e => { e.preventDefault(); const tag = f.tag.value.trim().toLowerCase().replace(/\s+/g, '-'); if (!tag) return; const g = groups[+f.dataset.g]; g.ids.forEach(id => { IDD.tags[id] = [...new Set([...(IDD.tags[id] || []), tag])]; }); saveIDD(); renderContent(); });
+  /* tag performance across platforms */
+  const byTag = {};
+  groups.forEach(g => g.tags.forEach(t => { (byTag[t] = byTag[t] || []).push(g); }));
+  const tagRows = Object.entries(byTag).map(([t, gs]) => ({t, n:gs.length, eng:gs.reduce((s, g) => s + vz(val(g.a, 'engagements')), 0), er:median(gs.map(g => val(g.a, 'er'))), plats:new Set(gs.flatMap(g => g.sources.map(x => x.c.p))).size}))
+    .sort((x, y) => y.eng - x.eng).slice(0, 20);
+  $('#tagTbl').innerHTML = '<thead><tr><th>Tag</th><th>Content items</th><th>Platforms</th><th>Combined engagements</th><th>Median engagement rate</th></tr></thead><tbody>' +
+    (tagRows.map(r => '<tr><td>' + esc(r.t) + '</td><td class="num">' + r.n + '</td><td class="num">' + r.plats + '</td><td class="num"><b>' + fmt('engagements', r.eng) + '</b></td><td class="num">' + fmt('er', r.er) + '</td></tr>').join('') || '<tr><td colspan="5">No tags yet.</td></tr>') + '</tbody>';
+}
+
 /* ---------- shell ---------- */
 const SUGG0 = ['Show me last 2 weeks engagement rate by post from each platform', 'Combined engagement rate and clicks, organic only, last 7 days', 'Which paid ads got the most clicks this week', 'Show video posts, least to most engagement rate'];
 setSuggest(SUGG0, 'Try asking');
 $('#sugg').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const q = $('#q'); q.value = b.textContent; q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
 $('#askForm').onsubmit = e => { e.preventDefault(); const v = $('#q').value; $('#q').value = ''; ask(v); };
 $('#ideaForm').onsubmit = e => { e.preventDefault(); plans.push({t:$('#iTitle').value || 'Untitled', theme:$('#iTheme').value, plat:$('#iPlat').value, d:$('#iDate').value, st:'Idea', n:$('#iNote').value.trim()}); $('#iNote').value = ''; savePlans(); renderPlanner(); };
-const TABS = ['ask','planner','competitors','leads'];
-const draw = {ask:renderAsk, planner:renderPlanner, competitors:renderComp, leads:renderLeads};
+const TABS = ['ask','content','planner','competitors','leads'];
+const draw = {ask:renderAsk, content:renderContent, planner:renderPlanner, competitors:renderComp, leads:renderLeads};
 function go(){
   const h = location.hash.slice(1); S.tab = TABS.includes(h) ? h : 'ask';
   TABS.forEach(t => { $('#tab-' + t).hidden = t !== S.tab; });
@@ -684,7 +746,7 @@ const DEFAULT_Q = HAS_IMPR ? 'Show me last 2 weeks engagement rate by post from 
 const ALLP = [...PLATS].sort();
 const snap = () => ({tab:S.tab, metrics:[...S.metrics], days:S.days, plats:[...S.plats].sort(), media:[...S.media].sort(), channel:S.channel, view:S.view, sort:S.sort, sortBy:S.sortBy || null});
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const base = o => ({tab:'ask', metrics:['er'], days:14, plats:ALLP, media:[...ALLM].sort(), channel:'all', view:'per', sort:'desc', sortBy:null, ...o});
+const base = o => ({tab:'ask', metrics:['er'], days:14, plats:ALLP, media:[...ALLM].sort(), channel:'all', view:'combined', sort:'desc', sortBy:null, ...o});
 const uid = () => 'r' + Math.random().toString(36).slice(2, 8);
 function seedReports(){ return [
   {id:uid(), name:'Engagement by post, 2 weeks', s:base({})},
@@ -692,6 +754,7 @@ function seedReports(){ return [
   {id:uid(), name:'Paid ad clicks this week', s:base({metrics:['clicks'], days:7, plats:['meta_ads'], channel:'paid'})},
   {id:uid(), name:'Rate vs reach, organic', s:base({metrics:['er','clicks'], channel:'organic'})},
   {id:uid(), name:'Video posts, weakest first', s:base({media:['video'], sort:'asc'})},
+  {id:uid(), name:'One post, every platform', s:base({tab:'content', view:'combined'})},
   {id:uid(), name:'December content plan', s:base({tab:'planner'})},
   {id:uid(), name:'Competitor gaps', s:base({tab:'competitors'})},
   {id:uid(), name:'Lead sources', s:base({tab:'leads'})}]; }
@@ -699,11 +762,11 @@ function loadReports(){ try { const r = JSON.parse(localStorage.getItem('gtm-rep
 function persist(){ try { localStorage.setItem('gtm-reports-v3', JSON.stringify(reports)); } catch(e){} }
 let reports = loadReports(), activeId = reports[0].id;
 const cur = () => reports.find(r => r.id === activeId) || reports[0];
-const MODE = {ask:'Ask', planner:'Plan', competitors:'Compare', leads:'Leads'};
+const MODE = {ask:'Ask', content:'Content', planner:'Plan', competitors:'Compare', leads:'Leads'};
 $('.brand span').textContent = OPTS.sample ? 'Sample data · ' + dayMinus(14).slice(5).replace('-', '/') + '–' + MAXD.slice(5).replace('-', '/') : (DATA.content.length + ' posts · to ' + MAXD);
 if (OPTS.sample){ const sb = $('#sbanner'); sb.hidden = false; sb.innerHTML = `<div class="sbt"><b>You are looking at ${esc(OPTS.sampleLabel || 'sample data')}.</b> Not a real account. Drop your own exports from Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Meta Ads or GA4 to see your numbers. Files are read on this device and never uploaded.</div><button type="button" class="sbtn pri sq" id="sbUse">Use my own files</button><button type="button" class="sbx" id="sbX" aria-label="Hide this message">×</button>`; $('#sbUse').onclick = () => OPTS.onData(); $('#sbX').onclick = () => { sb.hidden = true; fit(); }; }
 if (OPTS.sample){ $('.sfoot').innerHTML = 'You are looking at <b>sample data</b>. <button type="button" class="lnk" id="useMine">Use my own files</button>'; $('#useMine').onclick = () => OPTS.onData(); }
-$('#btnData').onclick = () => OPTS.onData(); $('#btnSet').onclick = () => OPTS.onSettings();
+$('#btnData').onclick = () => OPTS.onData(); $('#btnSet').onclick = () => OPTS.onSettings(); const bg = $('#btnGuide'); if (bg) bg.onclick = () => OPTS.onGuide && OPTS.onGuide();
 function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1600); }
 function renderSide(){
   const d = !same(snap(), cur().s);
@@ -738,6 +801,15 @@ function applyTheme(m){
 document.querySelectorAll('.tg button').forEach(b => b.onclick = () => applyTheme(b.dataset.th));
 let _th = 'auto'; try { _th = localStorage.getItem('gtm-theme') || 'auto'; } catch(e){}
 applyTheme(_th);
+/* interface size: S/M/L/XL, remembered on this device */
+function applySize(z){
+  document.documentElement.dataset.uiSize = z;
+  document.querySelectorAll('.uisize button').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === z));
+  try { localStorage.setItem('gtm-ui-size', z); } catch(e){}
+}
+document.querySelectorAll('.uisize button').forEach(b => b.onclick = () => applySize(b.dataset.size));
+let _sz = 'm'; try { _sz = localStorage.getItem('gtm-ui-size') || 'm'; } catch(e){}
+applySize(['s','m','l','xl'].includes(_sz) ? _sz : 'm');
 
 /* ---------- chat (right panel) ---------- */
 function greet(){ bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.')); }
@@ -786,7 +858,7 @@ $('#btnSide').onclick = () => openDrawer('#side'); $('#btnChat').onclick = () =>
 const mkind = m => (m==='er' || m==='ctr') ? 'p' : m==='spend' ? 'e' : 'n';
 const fmtK = (k, v) => typeof v === 'number' && !Number.isFinite(v) ? 'n/a' : k==='p' ? pct(v) : k==='e' ? eur(v) : k==='n' ? Math.round(v).toLocaleString('en') : String(v);
 const fileBase = () => (cur().name.replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().replace(/\s+/g, '-') || 'report');
-function subtitle(){ return S.tab==='ask' ? filterText() : ({planner:'Content plan', competitors:'Competitor comparison', leads:'Leads from content'})[S.tab]; }
+function subtitle(){ return S.tab==='ask' ? filterText() : ({content:'One post, every platform', planner:'Content plan', competitors:'Competitor comparison', leads:'Leads from content'})[S.tab]; }
 function exportModel(allPages){
   const title = cur().name, T = [], R = run(), ms = S.metrics;
   if (S.tab==='ask'){

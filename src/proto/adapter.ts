@@ -14,7 +14,7 @@ export const PLAT_ORDER = ['instagram', 'linkedin', 'youtube', 'meta_ads', 'face
 
 /** Shape the unified dataset the way the interface reads it. Pure and synchronous, so it is easy to test. */
 export function toProtoData(ds: UnifiedDataset): ProtoData {
-  const content = ds.content.map((c) => ({ id: c.content_id, g: c.content_group_id || c.content_id, p: c.platform as string, ch: c.channel_type, f: c.format, t: c.title, d: c.published_at, a: availBits(c.avail), h: c.published_hour ?? null, cap: c.caption || c.title, lt: !!c.lifetime, u: c.permalink || '' }));
+  const content = ds.content.map((c) => ({ id: c.content_id, g: c.content_group_id || c.content_id, p: c.platform as string, ch: c.channel_type, f: c.format, t: c.title, d: c.published_at, a: availBits(c.avail), h: c.published_hour ?? null, cap: c.caption || c.title, lt: !!c.lifetime, u: c.permalink || '', dur: c.duration_sec ?? null }));
   const themeByGroup: Record<string, string> = {};
   for (const c of content) if (!(c.g in themeByGroup)) themeByGroup[c.g] = themeOf(c.t);
   const m = ds.metrics.map((r) => [r.content_id, r.date, r.impressions, r.reach, r.engagements, r.likes, r.comments, r.shares, r.saves, r.clicks, r.video_views, r.spend, r.conversions, r.avail ? availBits(r.avail) : -1]);

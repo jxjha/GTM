@@ -4,9 +4,13 @@
 
 Live: https://gtm-pi-tan.vercel.app
 
+Scope, honestly: social, ads and web analytics with leads tied to content, on the road to a fuller GTM view. No pipeline or revenue coverage is claimed.
+
 Local-first by design. There is no backend, no account and no analytics. Files are read in your browser, stored in IndexedDB on your device, and every calculation runs in the page. The author never receives your data or your keys.
 
-It opens on clearly labelled sample data so it is never an empty page. **Data & import** replaces the sample with your own files or a read-only sign-in.
+It opens on clearly labelled sample data so it is never an empty page. **Data & import** replaces the sample with your own files.
+
+**Demo build.** The live site is a case-study demo on dummy sample data. Sign-in is not switched on and the Google/Facebook buttons stay greyed out. Do not enter real credentials. File import is the working path.
 
 ## Sample data by source
 
@@ -15,6 +19,9 @@ Northwind Analytics is a fictional company. There is one sample dataset per sour
 ## What it does
 
 - **Ask.** "Engagement rate by post, last 2 weeks" sets the report: KPI tiles with change against the previous period, trend and bar charts, best time to post, format mix, hashtags, organic vs paid, platforms side by side, and an all-posts table. Missing metrics show n/a, never 0.
+- **Content identity.** The same post on Instagram, YouTube, TikTok, LinkedIn, Facebook or X is recognised as one content item (title/caption similarity, publish window, video length). Clear matches merge, close calls wait in a review queue, and any source can be split back out. Combined engagements add up; reach and impressions stay per platform and are never summed. The Content tab shows one row per item, the best platform, and the per-source breakdown.
+- **Tags.** Auto-tags from the caption (theme, format, hook, call to action, campaign hashtags) plus your own tags per item, ranked across all platforms in the Tags page.
+- **Guide and size.** An in-app Guide explains the basics in plain language. Interface size S/M/L/XL in the sidebar, remembered on the device.
 - **Planner.** Themes scored from what actually performed, with an expected range for a draft idea. A range, not a single made-up number.
 - **Competitors.** Your themes against competitor posts from public data. Competitor figures are labelled as estimates everywhere they appear.
 - **Leads.** Leads tied to the content that created them, on a stage board.

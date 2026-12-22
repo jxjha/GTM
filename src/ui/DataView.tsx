@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { PLATFORM_LABEL } from '../core/types';
 import type { AppApi } from '../state';
 import { Connect } from './Connect';
-import { Receipt, SourceGuide } from './guide';
+import { DemoNote, Receipt, SourceGuide } from './guide';
 import { SamplePicker } from './SamplePicker';
 import { ACCEPT } from './Welcome';
 const platformColor = (p: string) => `var(--c-${p}, var(--accent))`;
@@ -37,6 +37,7 @@ export function DataView({ app }: { app: AppApi }) {
     <div className="canvas">
       <h1 className="h1">Data</h1>
       <p className="sub">Bring the exports you already have. Files are read in your browser and never uploaded.</p>
+      <DemoNote />
 
       <section className="card sq">
         <h3>Connect your accounts</h3>

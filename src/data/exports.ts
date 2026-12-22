@@ -278,7 +278,7 @@ export function readPlatformExport(t0: RawTable, ref = new Date(), forced?: Plat
       content.set(cid, {
         content_id: cid, content_group_id: '', platform, channel_type: m.channel_type, format: normFormat(/^(organic|sponsored|boosted|promoted|paid)$/i.test(String(fmtRaw ?? '')) ? '' : fmtRaw, platform, dur),
         title: clip(shown.replace(/\s+/g, ' '), 90), caption: clip(title, 600), permalink: /^https?:/.test(url) ? url : '', thumbnail_url: '', published_at: pub?.date || date,
-        published_hour: pub?.hour ?? null, avail: [...avail], lifetime: !rowD, account: cols.account ? String(one(r, 'account') ?? '').trim() || undefined : undefined,
+        published_hour: pub?.hour ?? null, duration_sec: dur, avail: [...avail], lifetime: !rowD, account: cols.account ? String(one(r, 'account') ?? '').trim() || undefined : undefined,
       });
     } else {
       const c = content.get(cid)!;

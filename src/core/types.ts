@@ -36,6 +36,8 @@ export interface ContentRow {
   published_at: string;
   /** Hour of day the post went out (0-23), when the export says. Used for best time to post. */
   published_hour?: number | null;
+  /** Video length in seconds, when the export says. Used to tell a short cut from the full video. */
+  duration_sec?: number | null;
   /** Full caption text, when the export has it (hashtags and keywords). */
   caption?: string;
   /** Which metrics the source file actually reports. Missing ones show as n/a, never 0. Absent means all. */
