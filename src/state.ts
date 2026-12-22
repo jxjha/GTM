@@ -19,7 +19,11 @@ export interface Prefs {
 const DEFAULT_PREFS: Prefs = { useAi: false, provider: { id: 'anthropic', model: PROVIDERS[0].defaultModel } };
 
 /** Browser keys the interface keeps on this device besides IndexedDB; wiped together with everything else. */
-const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w', 'gtm-welcomed', 'gtm-oauth-ids'];
+const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w', 'gtm-welcomed', 'gtm-oauth-ids', 'gtm-identity-v1', 'gtm-undo-v1', 'gtm-chat-v1', 'gtm-ui-size'];
+
+/** Snapshot taken before an import or data change, so it can be undone. */
+interface PrevData { dataset: UnifiedDataset; isSample: boolean; sampleSource: SampleSource; label: string }
+const PREV_KEY = 'prev-dataset';
 
 export function useApp() {
   const [ready, setReady] = useState(false);
@@ -35,6 +39,11 @@ export function useApp() {
   /** Decrypted keys live in memory only, and only while unlocked. */
   const [secrets, setSecrets] = useState<Secrets | null>(null);
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
+  const [undoLabel, setUndoLabel] = useState<string | null>(null);
+  const isSampleRef = useRef(isSample);
+  isSampleRef.current = isSample;
+  const sampleSourceRef = useRef(sampleSource);
+  sampleSourceRef.current = sampleSource;
   const passRef = useRef<string | null>(null);
   const datasetRef = useRef(dataset);
   datasetRef.current = dataset;
@@ -71,6 +80,8 @@ export function useApp() {
       try {
         const [p, v, ds] = await Promise.all([kv.get<Prefs>(KEYS.prefs), kv.get<VaultBlob>(KEYS.vault), kv.get<UnifiedDataset>(KEYS.dataset)]);
         if (p) setPrefsState({ ...DEFAULT_PREFS, ...p });
+        const prev = await kv.get<PrevData>(PREV_KEY).catch(() => undefined);
+        if (prev?.label) setUndoLabel(prev.label);
         if (v) setVaultBlob(v);
         if (ds && ds.metrics.length) install(ds, false);
         else install((await readSample('all')).ds, true, 'all'); // open on all sample sources so comparison works with zero uploads
@@ -80,6 +91,24 @@ export function useApp() {
       }
     })();
   }, [install, readSample]);
+
+  /** Remember the current data before replacing it. One step back, kept on this device. */
+  const stashPrev = useCallback(async (label: string) => {
+    const prev: PrevData = { dataset: datasetRef.current, isSample: isSampleRef.current, sampleSource: sampleSourceRef.current, label };
+    try { await kv.set(PREV_KEY, prev); setUndoLabel(label); } catch { /* storage full: import still works, undo just will not */ }
+  }, []);
+
+  const undoData = useCallback(async () => {
+    const prev = await kv.get<PrevData>(PREV_KEY).catch(() => undefined);
+    if (!prev) { setUndoLabel(null); return false; }
+    if (prev.isSample) await kv.del(KEYS.dataset);
+    else await kv.set(KEYS.dataset, prev.dataset);
+    await kv.del(PREV_KEY);
+    setUndoLabel(null);
+    install(prev.dataset, prev.isSample, prev.sampleSource);
+    setLastReport(null);
+    return true;
+  }, [install]);
 
   const importFiles = useCallback(
     async (files: File[]) => {
@@ -92,31 +121,35 @@ export function useApp() {
       if (failed.length) report.warnings.push(`Could not read ${failed.length} file${failed.length > 1 ? 's' : ''}. ${failed.join(' ')}`);
       // importing replaces the sample; further imports add to what you already brought
       const merged = isSample ? ds : mergeDatasets(datasetRef.current, ds);
+      await stashPrev('import files');
       await kv.set(KEYS.dataset, merged);
       install(merged, false);
       setLastReport(report);
       return report;
     },
-    [install, isSample],
+    [install, isSample, stashPrev],
   );
 
   const loadSample = useCallback(async (source: SampleSource = 'all') => {
     const { ds, report } = await readSample(source);
+    await stashPrev('load sample data');
     await kv.del(KEYS.dataset);
     install(ds, true, source);
     setLastReport(report);
     return report;
-  }, [install, readSample]);
+  }, [install, readSample, stashPrev]);
 
   const wipeData = useCallback(async () => {
+    await stashPrev('delete imported data');
     await kv.del(KEYS.dataset);
     for (const k of ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1']) localStorage.removeItem(k);
     install((await readSample('all')).ds, true, 'all');
     setLastReport(null);
-  }, [install, readSample]);
+  }, [install, readSample, stashPrev]);
 
   const wipeAll = useCallback(async () => {
     await kv.wipe();
+    setUndoLabel(null);
     for (const k of LOCAL_KEYS) localStorage.removeItem(k);
     passRef.current = null;
     setSecrets(null);
@@ -154,12 +187,13 @@ export function useApp() {
       const table = await fetchMetaAds(o);
       const { dataset: ds, report } = buildDataset([table]);
       const merged = isSample ? ds : mergeDatasets(datasetRef.current, ds);
+      await stashPrev('connect an account');
       await kv.set(KEYS.dataset, merged);
       install(merged, false);
       setLastReport(report);
       return table.rows.length;
     },
-    [install, isSample],
+    [install, isSample, stashPrev],
   );
 
   /** Tables read through a sign-in (Google, Facebook) go through the same importer as dropped files. */
@@ -168,12 +202,13 @@ export function useApp() {
       const { dataset: ds, report } = buildDataset(tables);
       if (!report.imported.length) return report;
       const merged = isSample ? ds : mergeDatasets(datasetRef.current, ds);
+      await stashPrev('connect an account');
       await kv.set(KEYS.dataset, merged);
       install(merged, false);
       setLastReport(report);
       return report;
     },
-    [install, isSample],
+    [install, isSample, stashPrev],
   );
 
   const provider = useMemo(() => {
@@ -188,7 +223,7 @@ export function useApp() {
   return {
     ready, bootError, dataset, isSample, sampleSource, rev, asOf, prefs, setPrefs, vaultBlob, secrets, lastReport, provider,
     aiActive: provider !== null, providerId: prefs.provider.id as ProviderId,
-    importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, connectMeta, connectTables,
+    importFiles, loadSample, wipeData, wipeAll, saveSecrets, unlock, lock, connectMeta, connectTables, undoData, undoLabel,
   };
 }
 export type AppApi = ReturnType<typeof useApp>;

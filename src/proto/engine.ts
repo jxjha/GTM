@@ -6,6 +6,8 @@
  */
 import { SHELL } from './shell';
 import { autoTags, groupContent } from '../core/identity';
+import { History } from '../core/undo';
+import { isFollowUp, starterQuestions } from '../core/chat';
 import CSS_TEXT from '../styles/app.css?raw';
 
 export interface ProtoData {
@@ -113,7 +115,7 @@ function psIn(q){ const o = []; if (/instagram|\big\b/.test(q)) o.push('instagra
 function mediaIn(q){ const o = []; if (/\bvideos?\b|\breels?\b|\bshorts?\b/.test(q)) o.push('video'); if (/\bimages?\b|\bphotos?\b|\bcarousels?\b|\bpictures?\b/.test(q)) o.push('image'); if (/\btext\b|\barticles?\b|\bblogs?\b/.test(q)) o.push('text'); return o; }
 function readQuestion(q){
   q = q.toLowerCase().trim();
-  const fresh = /^(show me|show|compare|which|what|how|give me|new|reset|list|combined)\b/.test(q);
+  const fresh = !isFollowUp(q);
   const add = /^(add|also|plus|include|and)\b/.test(q), drop = /^(remove|drop|without|exclude)\b/.test(q);
   if (fresh){ S.days = 14; S.channel = 'all'; S.view = 'combined'; S.sort = 'desc'; S.sortBy = null; S.hl = null; S.plats = new Set(PLATS); S.media = new Set(ALLM); S.metrics = ['er']; }
   const n0 = S.plats.size;
@@ -427,19 +429,19 @@ function renderAsk(){
     <div class="seg sq" role="group" aria-label="View"><button class="sq" data-v="per" aria-pressed="${S.view==='per'}">Per platform</button><button class="sq" data-v="combined" aria-pressed="${S.view==='combined'}">Combined</button></div>
     ${S.hl ? `<button type="button" class="hlchip sq" data-hlx title="Clear highlight">Highlighting ${HLN[S.hl.k]}: <b>${esc(trunc(hlLabel(), 28))}</b> ✕</button>` : ''}`;
   $('#msb').onclick = e => { e.stopPropagation(); S.msOpen = !S.msOpen; renderAsk(); };
-  document.querySelectorAll('#mpop input').forEach(i => i.onchange = () => { const k = i.dataset.m; S.metrics = i.checked ? [...S.metrics, k].slice(0, 4) : S.metrics.filter(x => x !== k); if (!S.metrics.length) S.metrics = [k]; renderAsk(); });
-  $('#fd').onchange = e => { S.days = +e.target.value; renderAsk(); };
-  $('#fc').onchange = e => { S.channel = e.target.value; renderAsk(); };
+  document.querySelectorAll('#mpop input').forEach(i => i.onchange = () => { pushHistory('filter change'); const k = i.dataset.m; S.metrics = i.checked ? [...S.metrics, k].slice(0, 4) : S.metrics.filter(x => x !== k); if (!S.metrics.length) S.metrics = [k]; renderAsk(); });
+  $('#fd').onchange = e => { pushHistory('filter change'); S.days = +e.target.value; renderAsk(); };
+  $('#fc').onchange = e => { pushHistory('filter change'); S.channel = e.target.value; renderAsk(); };
   $('#fs').onchange = e => { S.sortBy = e.target.value === S.metrics[0] ? null : e.target.value; renderAsk(); };
-  document.querySelectorAll('.mf').forEach(b => b.onclick = () => { const k = b.dataset.k; S.media.has(k) ? (S.media.size > 1 && S.media.delete(k)) : S.media.add(k); S.sel.clear(); renderAsk(); });
+  document.querySelectorAll('.mf').forEach(b => b.onclick = () => { pushHistory('filter change'); const k = b.dataset.k; S.media.has(k) ? (S.media.size > 1 && S.media.delete(k)) : S.media.add(k); S.sel.clear(); renderAsk(); });
   document.querySelectorAll('.pf[data-p]').forEach(b => b.onclick = () => {
-    const p = b.dataset.p, had = S.plats.has(p);
+    pushHistory('filter change'); const p = b.dataset.p, had = S.plats.has(p);
     if (had){ if (S.plats.size > 1) S.plats.delete(p); } else S.plats.add(p);
     if (!had && S.plats.size >= 2) S.view = 'combined'; else if (had && S.plats.size === 1) S.view = 'per';
     S.sel.clear(); renderAsk();
   });
-  document.querySelectorAll('.seg button[data-s]').forEach(b => b.onclick = () => { S.sort = b.dataset.s; renderAsk(); });
-  document.querySelectorAll('.seg button[data-v]').forEach(b => b.onclick = () => { S.view = b.dataset.v; S.sel.clear(); renderAsk(); });
+  document.querySelectorAll('.seg button[data-s]').forEach(b => b.onclick = () => { pushHistory('filter change'); S.sort = b.dataset.s; renderAsk(); });
+  document.querySelectorAll('.seg button[data-v]').forEach(b => b.onclick = () => { pushHistory('filter change'); S.view = b.dataset.v; S.sel.clear(); renderAsk(); });
 
   /* KPI tiles: value, change against the previous period of the same length, daily sparkline */
   const cur = sumOf(R.rows), prv = sumOf(R.prevRows), dd = daily(R.rows, 0, null), ddR = MIXED.size ? daily(rateRows(R.rows), 0, null) : dd, dblank = dd.dates.map(acc0);
@@ -608,8 +610,8 @@ function renderPlanner(){
   $('#plans').innerHTML = plans.slice().sort((a,b) => a.d.localeCompare(b.d)).map((p,i) => { const b = predict(p.theme, p.plat); return `<div class="plan"><div class="d num">${p.d.slice(5).replace('-','/')}</div><div class="ti">${esc(p.t)}<small>${esc(p.theme)} · ${PLAT[p.plat]}</small></div><div><select data-i="${i}" aria-label="Status">${['Idea','Drafting','Scheduled'].map(s => `<option ${s===p.st?'selected':''}>${s}</option>`).join('')}</select></div><div class="band num">${bandText(b)}</div><button class="nb sq${p.n ? ' has' : ''}" data-nt="${i}" aria-expanded="${!!OPENN[i]}" title="Notes">Notes${p.n ? ' ●' : ''}</button><button class="x" data-r="${i}" aria-label="Remove">×</button></div>${OPENN[i] ? `<div class="pnote"><textarea data-n="${i}" rows="3" placeholder="Angle, hook, assets, who reviews it…" aria-label="Notes for ${esc(p.t)}">${esc(p.n || '')}</textarea></div>` : (p.n ? `<div class="pnote ro">${esc(p.n)}</div>` : '')}`; }).join('') || '<p class="sub">No posts planned yet. Add an idea on the previous page.</p>';
   document.querySelectorAll('#plans [data-nt]').forEach(b => b.onclick = () => { const i = +b.dataset.nt; OPENN[i] = !OPENN[i]; renderPlanner(); const t = $(`#plans textarea[data-n="${i}"]`); if (t) t.focus(); });
   document.querySelectorAll('#plans textarea').forEach(t => t.oninput = () => { sorted()[+t.dataset.n].n = t.value; savePlans(); });
-  document.querySelectorAll('#plans select').forEach(s => s.onchange = () => { sorted()[+s.dataset.i].st = s.value; savePlans(); });
-  document.querySelectorAll('#plans .x').forEach(x => x.onclick = () => { plans.splice(plans.indexOf(sorted()[+x.dataset.r]), 1); savePlans(); renderPlanner(); });
+  document.querySelectorAll('#plans select').forEach(s => s.onchange = () => { pushHistory('change a plan status'); sorted()[+s.dataset.i].st = s.value; savePlans(); });
+  document.querySelectorAll('#plans .x').forEach(x => x.onclick = () => { pushHistory('delete a plan idea'); plans.splice(plans.indexOf(sorted()[+x.dataset.r]), 1); savePlans(); renderPlanner(); });
 }
 const sorted = () => plans.slice().sort((a,b) => a.d.localeCompare(b.d));
 const OPENN = {};
@@ -658,7 +660,7 @@ function renderLeads(){
   STAGES.forEach(s => { const n = leads.filter(l => l.s===s).length; LP[s] = Math.max(0, Math.min(LP[s], Math.ceil(n/9) - 1)); });
   $('#board').innerHTML = STAGES.map(s => { const L = leads.filter(l => l.s===s); return `<div class="col sq"><h4><span>${s}</span><span class="num">${L.length}</span></h4>${L.slice(LP[s]*9, LP[s]*9+9).map(l => `<div class="lead sq" title="${esc(l.src)} · ${PLAT[l.p]} · ${l.ch} · ${l.d.slice(5).replace('-','/')}"><div class="l1"><b>${esc(l.co)}</b><span class="mv"><button data-id="${l.id}" data-dir="-1" ${STAGES.indexOf(l.s)===0?'disabled':''} aria-label="Move back">‹</button><button data-id="${l.id}" data-dir="1" ${STAGES.indexOf(l.s)===STAGES.length-1?'disabled':''} aria-label="Move forward">›</button></span></div><div class="l2"><small>${esc(l.src)}</small>${l.v ? `<span class="val num">${eur(l.v)}</span>` : ''}</div></div>`).join('')}${L.length > 9 ? `<div class="cpg"><button type="button" data-s="${s}" data-d="-1" ${LP[s]===0?'disabled':''} aria-label="Previous cards">‹</button><span class="num">${LP[s]+1}/${Math.ceil(L.length/9)}</span><button type="button" data-s="${s}" data-d="1" ${(LP[s]+1)*9>=L.length?'disabled':''} aria-label="Next cards">›</button></div>` : ''}</div>`; }).join('');
   document.querySelectorAll('.cpg button').forEach(b => b.onclick = () => { LP[b.dataset.s] += +b.dataset.d; renderLeads(); });
-  document.querySelectorAll('.mv button').forEach(b => b.onclick = () => { const l = leads.find(x => x.id===b.dataset.id); l.s = STAGES[STAGES.indexOf(l.s) + +b.dataset.dir]; LSTG[l.id] = l.s; try { localStorage.setItem('gtm-leadstage-v1', JSON.stringify(LSTG)); } catch(e){} renderLeads(); });
+  document.querySelectorAll('.mv button').forEach(b => b.onclick = () => { const l = leads.find(x => x.id===b.dataset.id); pushHistory('move lead ' + l.co); l.s = STAGES[STAGES.indexOf(l.s) + +b.dataset.dir]; LSTG[l.id] = l.s; try { localStorage.setItem('gtm-leadstage-v1', JSON.stringify(LSTG)); } catch(e){} renderLeads(); });
   const m = {}; leads.forEach(l => { const o = m[l.src] || (m[l.src] = {n:0, q:0, w:0, v:0}); o.n++; if (['Qualified','Won'].includes(l.s)) o.q++; if (l.s==='Won') { o.w++; o.v += l.v; } });
   $('#srcs').innerHTML = `<div class="src h"><span>Content</span><span>Leads</span><span>Won</span><span>Won value</span></div>` + Object.entries(m).sort((a,b) => b[1].n - a[1].n).map(([k,o]) => `<div class="src"><span>${esc(k)}</span><span class="num">${o.n}</span><span class="num">${o.w}</span><span class="num">${o.v ? eur(o.v) : '-'}</span></div>`).join('');
 }
@@ -686,21 +688,22 @@ function renderContent(){
     rq.innerHTML = '<div class="card sq reviewq"><h3>Same content?</h3><p class="sub">These look alike but not alike enough to merge on their own. Your answer is remembered on this device.</p>' +
       REVIEW.slice(0, 6).map((p, i) => { const a = C[p.a], b = C[p.b]; if (!a || !b) return '';
         return '<div class="rqrow"><div><b>' + esc(a.t) + '</b><small>' + PLAT[a.p] + ' · ' + a.d + '</small></div><span class="rqscore num">' + Math.round(p.score * 100) + '% match</span><div><b>' + esc(b.t) + '</b><small>' + PLAT[b.p] + ' · ' + b.d + '</small></div><div class="rqbtns"><button type="button" class="sbtn pri sq" data-merge="' + i + '">Same post</button><button type="button" class="sbtn sq" data-reject="' + i + '">Different</button></div></div>'; }).join('') + '</div>';
-    rq.querySelectorAll('[data-merge]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.merge]; IDD.merge.push([p.a, p.b]); IDD.split = IDD.split.filter(id => id !== p.a && id !== p.b); saveIDD(); applyIdentity(); renderContent(); toast('Merged into one content item'); });
-    rq.querySelectorAll('[data-reject]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.reject]; IDD.reject.push([p.a, p.b]); saveIDD(); applyIdentity(); renderContent(); });
+    rq.querySelectorAll('[data-merge]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.merge]; pushHistory('merge two posts into one item'); IDD.merge.push([p.a, p.b]); IDD.split = IDD.split.filter(id => id !== p.a && id !== p.b); saveIDD(); applyIdentity(); renderContent(); toast('Merged into one content item'); });
+    rq.querySelectorAll('[data-reject]').forEach(btn => btn.onclick = () => { const p = REVIEW[+btn.dataset.reject]; pushHistory('mark two posts as different'); IDD.reject.push([p.a, p.b]); saveIDD(); applyIdentity(); renderContent(); toast('Marked as different posts'); });
   } else rq.innerHTML = '';
   $('#contentList').innerHTML = groups.slice(0, 40).map((g, gi) => {
     const best = g.best;
     const srcRows = g.sources.map(x => '<tr' + (best && x.id === best.id && g.sources.length > 1 ? ' class="bestsrc"' : '') + '><td><span style="color:' + col(x.c.p) + '">●</span> ' + PLAT[x.c.p] + (best && x.id === best.id && g.sources.length > 1 ? ' <b class="besttag">best</b>' : '') + '</td><td class="num">' + fmt('engagements', val(x.a, 'engagements')) + '</td><td class="num">' + fmt('er', val(x.a, 'er')) + '</td><td class="num">' + fmt('impressions', val(x.a, 'impressions')) + '</td><td class="num">' + fmt('reach', val(x.a, 'reach')) + '</td><td>' + (g.sources.length > 1 ? '<button type="button" class="lnk" data-split="' + esc(x.id) + '">Split out</button>' : '') + '</td></tr>').join('');
     return '<details class="citem sq"' + (gi === 0 ? ' open' : '') + '><summary><span class="ct"><b>' + esc(g.a.t) + '</b><small>' + g.sources.map(x => PLAT[x.c.p]).join(' · ') + '</small></span><span class="cnum num"><b>' + fmt('engagements', val(g.a, 'engagements')) + '</b><small>combined engagements</small></span>' +
       (best && g.sources.length > 1 ? '<span class="cbest">Best on <b>' + PLAT[best.c.p] + '</b></span>' : '') + '</summary>' +
-      '<div class="cbody"><div class="tagrow">' + g.tags.map(t => '<span class="tagchip sq">' + esc(t) + '</span>').join('') + '</div>' +
+      '<div class="cbody"><div class="tagrow">' + g.tags.map(t => { const manual = g.ids.some(id => (IDD.tags[id] || []).includes(t)); return '<span class="tagchip sq">' + esc(t) + (manual ? ' <button type="button" class="tagx" data-untag="' + esc(t) + '" data-g="' + gi + '" aria-label="Remove tag ' + esc(t) + '" title="Remove this tag">×</button>' : '') + '</span>'; }).join('') + '</div>' +
       '<form class="tagform" data-g="' + gi + '"><input name="tag" placeholder="Add a tag, e.g. launch-week" aria-label="Add a tag" maxlength="40"><button type="submit" class="sbtn sq">Add tag</button></form>' +
       '<div class="tblw"><table class="tbl"><thead><tr><th>Source</th><th>Engagements</th><th>Engagement rate</th><th>Impressions</th><th>Reach</th><th></th></tr></thead><tbody>' + srcRows + '</tbody></table></div>' +
       '<p class="sub tight">Reach and impressions are per platform only. They are never added up, because the same person can see the post twice.</p></div></details>';
   }).join('') || '<p class="sub">No content in this range.</p>';
-  document.querySelectorAll('[data-split]').forEach(btn => btn.onclick = () => { if (!IDD.split.includes(btn.dataset.split)) IDD.split.push(btn.dataset.split); saveIDD(); applyIdentity(); renderContent(); toast('Split into its own item. Merge it back from the review queue if that was wrong.'); });
-  document.querySelectorAll('.tagform').forEach(f => f.onsubmit = e => { e.preventDefault(); const tag = f.tag.value.trim().toLowerCase().replace(/\s+/g, '-'); if (!tag) return; const g = groups[+f.dataset.g]; g.ids.forEach(id => { IDD.tags[id] = [...new Set([...(IDD.tags[id] || []), tag])]; }); saveIDD(); renderContent(); });
+  document.querySelectorAll('[data-split]').forEach(btn => btn.onclick = () => { pushHistory('split a source out'); if (!IDD.split.includes(btn.dataset.split)) IDD.split.push(btn.dataset.split); saveIDD(); applyIdentity(); renderContent(); toast('Split into its own item. Merge it back from the review queue if that was wrong.'); });
+  document.querySelectorAll('[data-untag]').forEach(btn => btn.onclick = () => { const g = groups[+btn.dataset.g]; const tag = btn.dataset.untag; pushHistory('remove tag ' + tag); g.ids.forEach(id => { if (IDD.tags[id]) IDD.tags[id] = IDD.tags[id].filter(t => t !== tag); }); saveIDD(); renderContent(); toast('Tag removed: ' + tag); });
+  document.querySelectorAll('.tagform').forEach(f => f.onsubmit = e => { e.preventDefault(); const tag = f.tag.value.trim().toLowerCase().replace(/\s+/g, '-'); if (!tag) return; const g = groups[+f.dataset.g]; pushHistory('add tag ' + tag); g.ids.forEach(id => { IDD.tags[id] = [...new Set([...(IDD.tags[id] || []), tag])]; }); saveIDD(); renderContent(); toast('Tag added: ' + tag); });
   /* tag performance across platforms */
   const byTag = {};
   groups.forEach(g => g.tags.forEach(t => { (byTag[t] = byTag[t] || []).push(g); }));
@@ -711,11 +714,11 @@ function renderContent(){
 }
 
 /* ---------- shell ---------- */
-const SUGG0 = ['Show me last 2 weeks engagement rate by post from each platform', 'Combined engagement rate and clicks, organic only, last 7 days', 'Which paid ads got the most clicks this week', 'Show video posts, least to most engagement rate'];
+const SUGG0 = starterQuestions({platforms: PLATS.map(p => PLAT[p]), sample: !!OPTS.sample, hasImpressions: HAS_IMPR, hasPaid: DATA.content.some(c => c.ch === 'paid'), hasVideo: DATA.content.some(c => mediaOf(c) === 'video')});
 setSuggest(SUGG0, 'Try asking');
-$('#sugg').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const q = $('#q'); q.value = b.textContent; q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
+$('#sugg').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; ask(b.textContent); };
 $('#askForm').onsubmit = e => { e.preventDefault(); const v = $('#q').value; $('#q').value = ''; ask(v); };
-$('#ideaForm').onsubmit = e => { e.preventDefault(); plans.push({t:$('#iTitle').value || 'Untitled', theme:$('#iTheme').value, plat:$('#iPlat').value, d:$('#iDate').value, st:'Idea', n:$('#iNote').value.trim()}); $('#iNote').value = ''; savePlans(); renderPlanner(); };
+$('#ideaForm').onsubmit = e => { e.preventDefault(); pushHistory('add a plan idea'); plans.push({t:$('#iTitle').value || 'Untitled', theme:$('#iTheme').value, plat:$('#iPlat').value, d:$('#iDate').value, st:'Idea', n:$('#iNote').value.trim()}); $('#iNote').value = ''; savePlans(); renderPlanner(); };
 const TABS = ['ask','content','planner','competitors','leads'];
 const draw = {ask:renderAsk, content:renderContent, planner:renderPlanner, competitors:renderComp, leads:renderLeads};
 function go(){
@@ -767,13 +770,64 @@ $('.brand span').textContent = OPTS.sample ? 'Sample data · ' + dayMinus(14).sl
 if (OPTS.sample){ const sb = $('#sbanner'); sb.hidden = false; sb.innerHTML = `<div class="sbt"><b>You are looking at ${esc(OPTS.sampleLabel || 'sample data')}.</b> Not a real account. Drop your own exports from Instagram, Facebook, LinkedIn, YouTube, TikTok, X, Meta Ads or GA4 to see your numbers. Files are read on this device and never uploaded.</div><button type="button" class="sbtn pri sq" id="sbUse">Use my own files</button><button type="button" class="sbx" id="sbX" aria-label="Hide this message">×</button>`; $('#sbUse').onclick = () => OPTS.onData(); $('#sbX').onclick = () => { sb.hidden = true; fit(); }; }
 if (OPTS.sample){ $('.sfoot').innerHTML = 'You are looking at <b>sample data</b>. <button type="button" class="lnk" id="useMine">Use my own files</button>'; $('#useMine').onclick = () => OPTS.onData(); }
 $('#btnData').onclick = () => OPTS.onData(); $('#btnSet').onclick = () => OPTS.onSettings(); const bg = $('#btnGuide'); if (bg) bg.onclick = () => OPTS.onGuide && OPTS.onGuide();
-function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1600); }
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------- undo / redo ----------
+   Labelled snapshots of everything a person can change in the app:
+   identity decisions and tags, lead stages, plans, saved reports and
+   the current filters. Persisted on this device, so it survives reloads
+   and imports. Import itself has its own undo in Data & import. */
+const HISTKEY = 'gtm-undo-v1';
+const hist = (() => { try { return History.fromJSON(JSON.parse(localStorage.getItem(HISTKEY))); } catch(e){ return new History(); } })();
+const cloneState = v => JSON.parse(JSON.stringify(v));
+function captureState(){
+  return cloneState({
+    idd: IDD, leadStages: LSTG, plans, reports, activeId,
+    s: {tab:S.tab, metrics:S.metrics, days:S.days, plats:[...S.plats], media:[...S.media], channel:S.channel, view:S.view, sort:S.sort, sortBy:S.sortBy},
+  });
+}
+function restoreState(st){
+  if (!st || typeof st !== 'object') return;
+  if (st.idd){ IDD.merge = st.idd.merge || []; IDD.split = st.idd.split || []; IDD.reject = st.idd.reject || []; IDD.tags = st.idd.tags || {}; saveIDD(); applyIdentity(); }
+  if (st.leadStages){ Object.keys(LSTG).forEach(k => delete LSTG[k]); Object.assign(LSTG, st.leadStages);
+    leads.forEach(l => { const orig = DATA.leads.find(x => x.id === l.id); l.s = LSTG[l.id] || (orig && orig.s) || l.s; });
+    try { localStorage.setItem('gtm-leadstage-v1', JSON.stringify(LSTG)); } catch(e){} }
+  if (Array.isArray(st.plans)){ plans.splice(0, plans.length, ...st.plans); savePlans(); }
+  if (Array.isArray(st.reports) && st.reports.length){ reports = st.reports; activeId = reports.some(r => r.id === st.activeId) ? st.activeId : reports[0].id; persist(); }
+  if (st.s){ S.metrics = st.s.metrics || ['er']; S.days = st.s.days || 14; S.plats = new Set((st.s.plats || PLATS).filter(x => PLATS.includes(x))); if (!S.plats.size) S.plats = new Set(PLATS);
+    S.media = new Set(st.s.media || ALLM); S.channel = st.s.channel || 'all'; S.view = st.s.view || 'combined'; S.sort = st.s.sort || 'desc'; S.sortBy = st.s.sortBy || null; S.hl = null; S.sel.clear();
+    if (st.s.tab && location.hash.slice(1) !== st.s.tab) location.hash = st.s.tab; }
+  go(); syncReport(); syncUndo();
+}
+function syncUndo(){
+  const u = $('#btnUndo'), r = $('#btnRedo'); if (!u || !r) return;
+  u.disabled = !hist.canUndo; r.disabled = !hist.canRedo;
+  u.textContent = hist.canUndo ? 'Undo' : 'Undo';
+  u.title = hist.canUndo ? 'Undo: ' + hist.undoLabel + ' (Ctrl+Z)' : 'Nothing to undo';
+  u.setAttribute('aria-label', u.title);
+  r.title = hist.canRedo ? 'Redo: ' + hist.redoLabel + ' (Ctrl+Shift+Z)' : 'Nothing to redo';
+  r.setAttribute('aria-label', r.title);
+  try { localStorage.setItem(HISTKEY, JSON.stringify(hist.toJSON())); } catch(e){}
+}
+/** Call before changing state. The label names the action for the button and toast. */
+function pushHistory(label){ try { hist.push(label, captureState()); } catch(e){} syncUndo(); }
+function doUndo(){ const step = hist.undo(captureState()); if (!step) return; restoreState(step.state); toast('Undid: ' + step.label); }
+function doRedo(){ const step = hist.redo(captureState()); if (!step) return; restoreState(step.state); toast('Redid: ' + step.label); }
+$('#btnUndo').onclick = doUndo; $('#btnRedo').onclick = doRedo;
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return; // text fields keep their own undo
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey){ e.preventDefault(); doUndo(); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y'){ e.preventDefault(); doRedo(); }
+}, {signal:SIG});
+syncUndo();
 function renderSide(){
   const d = !same(snap(), cur().s);
   $('#rlist').innerHTML = reports.map(r => `<button class="ri sq" data-id="${r.id}" aria-current="${r.id===activeId}"><span class="nm">${esc(r.name)}</span>${r.id===activeId && d ? '<span class="dot" title="Unsaved changes"></span>' : `<span class="md">${MODE[r.s.tab]||'Ask'}</span>`}<span class="rm" data-rm="${r.id}" role="button" aria-label="Delete report">×</span></button>`).join('');
   document.querySelectorAll('.ri').forEach(b => b.onclick = e => {
-    if (e.target.dataset.rm){ reports = reports.filter(r => r.id !== e.target.dataset.rm); if (!reports.length) reports = seedReports(); if (!reports.find(r => r.id === activeId)) { activeId = reports[0].id; open(cur().s); } persist(); renderSide(); return; }
-    const changed = activeId !== b.dataset.id; activeId = b.dataset.id; open(cur().s); if (changed) resetChat(); closeDrawers(); });
+    if (e.target.dataset.rm){ pushHistory('delete a saved report'); reports = reports.filter(r => r.id !== e.target.dataset.rm); if (!reports.length) reports = seedReports(); if (!reports.find(r => r.id === activeId)) { activeId = reports[0].id; open(cur().s); } persist(); renderSide(); return; }
+    const changed = activeId !== b.dataset.id; if (changed) pushHistory('open a different report'); activeId = b.dataset.id; open(cur().s); closeDrawers(); });
 }
 function open(s){
   S.metrics = (s.metrics || [s.metric]).slice(); S.days = s.days; S.plats = new Set(s.plats); S.media = new Set(s.media || ALLM); S.channel = s.channel; S.view = s.view; S.sort = s.sort || 'desc'; S.sortBy = s.sortBy || null; S.hl = null; S.sel.clear();
@@ -786,9 +840,9 @@ function syncReport(){
   $('#btnSave').disabled = !d; renderSide(); fit();
 }
 $('#rtitle').oninput = e => { cur().name = e.target.value || 'Untitled report'; persist(); renderSide(); };
-$('#btnSave').onclick = () => { cur().s = snap(); persist(); syncReport(); toast('Report saved'); };
-$('#btnSaveAs').onclick = () => { const n = {id:uid(), name:cur().name + ' (copy)', s:snap()}; reports.unshift(n); activeId = n.id; persist(); syncReport(); toast('Saved as a new report'); };
-$('#newR').onclick = () => { const n = {id:uid(), name:'Untitled report', s:base({})}; reports.unshift(n); activeId = n.id; persist(); open(n.s); resetChat(); closeDrawers(); $('#rtitle').focus(); };
+$('#btnSave').onclick = () => { pushHistory('save report changes'); cur().s = snap(); persist(); syncReport(); toast('Report saved'); };
+$('#btnSaveAs').onclick = () => { pushHistory('save as a new report'); const n = {id:uid(), name:cur().name + ' (copy)', s:snap()}; reports.unshift(n); activeId = n.id; persist(); syncReport(); toast('Saved as a new report'); };
+$('#newR').onclick = () => { pushHistory('start a new report'); const n = {id:uid(), name:'Untitled report', s:base({})}; reports.unshift(n); activeId = n.id; persist(); open(n.s); closeDrawers(); $('#rtitle').focus(); };
 
 
 /* ---------- theme toggle ---------- */
@@ -811,11 +865,33 @@ document.querySelectorAll('.uisize button').forEach(b => b.onclick = () => apply
 let _sz = 'm'; try { _sz = localStorage.getItem('gtm-ui-size') || 'm'; } catch(e){}
 applySize(['s','m','l','xl'].includes(_sz) ? _sz : 'm');
 
-/* ---------- chat (right panel) ---------- */
-function greet(){ bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results, or open a saved report on the left.' + (OPTS.sample ? ' This is sample data. Choose Data & import in the sidebar to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.')); }
-/** A new or different report starts a fresh conversation: earlier answers belonged to the old filters. */
-function resetChat(){ $('#thread').innerHTML = ''; greet(); setSuggest(SUGG0, 'Try asking'); $('#q').value = ''; }
-function bubble(cls, html){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; $('#thread').appendChild(d); $('#thread').scrollTop = 1e9; return d; }
+/* ---------- chat (right panel) ----------
+   Conversation history lives on this device. Questions are read by the
+   existing Ask engine: the rule-based reader offline, or the optional
+   bring-your-own-key model, which only ever sees the question text. */
+const CHATKEY = 'gtm-chat-v1';
+let chatLog = (() => { try { const r = JSON.parse(localStorage.getItem(CHATKEY)); if (Array.isArray(r)) return r.filter(m => m && (m.role === 'u' || m.role === 'a') && typeof m.html === 'string').slice(-60); } catch(e){} return []; })();
+const saveChat = () => { try { localStorage.setItem(CHATKEY, JSON.stringify(chatLog.slice(-60))); } catch(e){} };
+function greet(){ bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p]).join(', ') + ' results. Follow-ups keep context: try "only LinkedIn", then "and last month?".' + (OPTS.sample ? ' This is sample data for a fictional company. Choose Data & import to drop in your own exports; no account or key is needed.' : '') + (HAS_IMPR ? '' : ' This data has no impressions, so rates show n/a; counts like comments and likes work.')); }
+function resetChat(){ chatLog = []; saveChat(); $('#thread').innerHTML = ''; greet(); setSuggest(SUGG0, 'Try asking'); $('#q').value = ''; }
+function bubble(cls, html, save = true){
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html;
+  $('#thread').appendChild(d); $('#thread').scrollTop = 1e9;
+  if (save){ chatLog.push({role: cls, html}); saveChat(); }
+  return d;
+}
+function restoreChat(){
+  if (!chatLog.length) return false;
+  chatLog.forEach(m => bubble(m.role, m.html, false));
+  setSuggest(followUps(), 'Refine this report');
+  return true;
+}
+$('#btnClearChat').onclick = () => { resetChat(); toast('Chat cleared'); };
+$('#thread').addEventListener('click', e => {
+  if (!e.target.closest('[data-open-report]')) return;
+  location.hash = 'ask'; go(); S.page = 0; showPage();
+  if (innerWidth <= 1180) closeDrawers();
+});
 function filterText(){
   const p = [S.metrics.map(m => METRICS[m]).join(' + '), `last ${S.days} days`, S.plats.size===PLATS.length ? 'all platforms' : [...S.plats].map(x => PLAT[x]).join(', '), S.channel==='all' ? 'organic + paid' : S.channel];
   if (S.media.size < 3) p.push([...S.media].map(x => MEDIA[x].toLowerCase()).join(' + ') + ' only');
@@ -827,28 +903,49 @@ function followUps(){
   f.push(S.sort==='desc' ? 'Rank from least to most' : 'Rank from most to least');
   f.push(S.media.size===3 ? 'Only video posts' : 'All media types');
   const nx = ['reach', 'clicks', 'impressions', 'engagements'].find(m => !S.metrics.includes(m)); if (S.metrics.length < 4 && nx) f.push('Add ' + METRICS[nx].toLowerCase());
-  if (S.plats.size > 1) f.push('Only LinkedIn');
-  f.push(S.days===14 ? 'Last 7 days' : 'Last 14 days');
+  const other = PLATS.find(p => !S.plats.has(p)) || PLATS[0]; if (PLATS.length > 1) f.push('Only ' + PLAT[other]);
+  f.push(S.days===30 ? 'Last 14 days' : 'And last month?');
   f.push(S.channel==='all' ? 'Organic only' : 'Organic and paid');
   return f.slice(0, 6);
 }
 function setSuggest(list, label){ $('#suggLabel').textContent = label; $('#sugg').innerHTML = list.map(s => `<button class="chip sq" type="button">${esc(s)}</button>`).join(''); }
+/** Key numbers and a mini chart for the chat answer, from the same run as the report. */
+function answerCard(){
+  const R = run(), m = S.metrics[0];
+  const rows = scoped();
+  const total = agg(rows, () => 1)[0];
+  const top = R.list.filter(a => Number.isFinite(val(a, m))).slice(0, 5);
+  const mx = Math.max(...top.map(a => Math.abs(val(a, m))), 1e-9);
+  const bars = top.map(a => '<div class="chbar"><span class="chbar-t" title="' + esc(a.t) + '">' + esc(trunc(a.t, 34)) + '</span><span class="chbar-track"><i style="width:' + Math.max(2, Math.abs(val(a, m)) / mx * 100).toFixed(1) + '%"></i></span><b class="num">' + fmt(m, val(a, m)) + '</b></div>').join('');
+  return '<div class="chans sq">' +
+    (OPTS.sample ? '<div class="chans-sample">Sample data, fictional company</div>' : '') +
+    '<div class="chans-nums"><span><b class="num">' + (total ? fmt(m, val(total, m)) : 'n/a') + '</b><small>' + esc(METRICS[m]) + ', last ' + S.days + ' days</small></span>' +
+    '<span><b class="num">' + R.list.length + '</b><small>posts in scope</small></span>' +
+    '<span><b class="num">' + (top[0] ? fmt(m, val(top[0], m)) : 'n/a') + '</b><small>best post</small></span></div>' +
+    (bars ? '<div class="chbars">' + bars + '</div>' : '<p class="sub">' + esc(METRICS[m]) + ' is n/a for this data. Pick another metric.</p>') +
+    '<p class="chans-note">Reach and impressions stay per platform, never added up. Missing metrics show n/a, never 0.</p>' +
+    '<button type="button" class="sbtn pri sq" data-open-report>Open full report</button></div>';
+}
 let asking = false;
-async function ask(q){
+async function ask(q, opts = {}){
   q = (q || '').trim(); if (!q || asking) return;
   asking = true; const sendBtn = document.querySelector('#askForm .send'); if (sendBtn) sendBtn.disabled = true;
-  try { await askInner(q); } finally { asking = false; if (sendBtn) sendBtn.disabled = false; }
+  try { await askInner(q, opts); } finally { asking = false; if (sendBtn) sendBtn.disabled = false; }
 }
-async function askInner(q){
+async function askInner(q, opts = {}){
+  if (!opts.noHistory) pushHistory('chat question');
   bubble('u', esc(q));
+  const typing = bubble('a typing', 'Reading your question…', false);
   const t0 = performance.now(); let usedModel = false, modelFailed = false;
-  if (OPTS.readWithModel){ try { const p = await OPTS.readWithModel(q, MAXDAYS); if (p && Object.keys(p).length){ if (p.metrics) S.metrics = p.metrics; if (p.days) S.days = p.days; if (p.plats) S.plats = new Set(p.plats.filter(x => PLATS.includes(x))); if (!S.plats.size) S.plats = new Set(PLATS); if (p.media) S.media = new Set(p.media); if (p.channel) S.channel = p.channel; if (p.view) S.view = p.view; if (p.sort) S.sort = p.sort; S.sel.clear(); usedModel = true; } } catch(e){ modelFailed = true; /* falls back to the built-in reader, and says so below */ } }
-  if (!usedModel) readQuestion(q);
-  location.hash = 'ask'; go();
-  const ms = Math.max(1, Math.round(performance.now() - t0));
-  bubble('a', `<div class="steps sq"><div class="step"><i>✓</i><div>${usedModel ? 'Read your question (your model)' : 'Read your question'}<br><span>${esc(filterText())}</span></div></div><div class="step"><i>✓</i><div>Ran on this device<br><span>${scoped().length} rows · ${ms} ms · ${usedModel ? 'only your question text left this device' : modelFailed ? 'your model did not answer, so the built-in reader was used and no data left this device' : 'no data left this device'}</span></div></div></div>${$('#note').hidden ? '' : '<p style="color:var(--warn);margin:0 0 8px">' + esc($('#note').textContent) + '</p>'}<div>${$('#take').innerHTML}</div>`);
-  setSuggest(followUps(), 'Refine this report');
-  if (innerWidth <= 1180) setTimeout(closeDrawers, 900);
+  try {
+    if (OPTS.readWithModel){ try { const p = await OPTS.readWithModel(q, MAXDAYS); if (p && Object.keys(p).length && !isFollowUp(q)){ S.days = 14; S.channel = 'all'; S.view = 'combined'; S.sort = 'desc'; S.sortBy = null; S.hl = null; S.plats = new Set(PLATS); S.media = new Set(ALLM); S.metrics = ['er']; } if (p && Object.keys(p).length){ if (p.metrics) S.metrics = p.metrics; if (p.days) S.days = p.days; if (p.plats) S.plats = new Set(p.plats.filter(x => PLATS.includes(x))); if (!S.plats.size) S.plats = new Set(PLATS); if (p.media) S.media = new Set(p.media); if (p.channel) S.channel = p.channel; if (p.view) S.view = p.view; if (p.sort) S.sort = p.sort; S.sel.clear(); usedModel = true; } } catch(e){ modelFailed = true; } }
+    if (!usedModel) readQuestion(q);
+    location.hash = 'ask'; go();
+    const ms = Math.max(1, Math.round(performance.now() - t0));
+    typing.remove();
+    bubble('a', `<div class="steps sq"><div class="step"><i>✓</i><div>${usedModel ? 'Read your question (your model)' : 'Read your question'}<br><span>${esc(filterText())}</span></div></div><div class="step"><i>✓</i><div>Ran on this device<br><span>${scoped().length} rows · ${ms} ms · ${usedModel ? 'only your question text left this device' : modelFailed ? 'your model did not answer, so the built-in reader was used and no data left this device' : 'no data left this device'}</span></div></div></div>${$('#note').hidden ? '' : '<p style="color:var(--warn);margin:0 0 8px">' + esc($('#note').textContent) + '</p>'}<div>${$('#take').innerHTML}</div>` + answerCard());
+    setSuggest(followUps(), 'Refine this report');
+  } catch(e){ typing.remove(); bubble('a', 'That question did not run. Try a metric and a range, for example "engagement rate, last 14 days".'); }
 }
 function closeDrawers(){ $('#side').classList.remove('open'); $('#chat').classList.remove('open'); $('#scrim').classList.remove('on'); }
 function openDrawer(id){ closeDrawers(); $(id).classList.add('open'); $('#scrim').classList.add('on'); }
@@ -1040,8 +1137,7 @@ addEventListener('click', e => {
 
 { const d = new Date(Date.now() + 7*864e5); const el = $('#iDate'); if (el) el.value = d.toISOString().slice(0,10); }
 readQuestion(DEFAULT_Q); if (!HAS_IMPR) S.metrics = ['engagements']; go();
-greet();
-ask(DEFAULT_Q);
+if (!restoreChat()){ greet(); ask(DEFAULT_Q, {noHistory: true}); }
 if (innerWidth > 1180) closeDrawers();
   return () => { ac.abort(); const g = document.getElementById('gtip'); if (g) g.remove(); root.innerHTML = ''; };
 }

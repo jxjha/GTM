@@ -61,6 +61,14 @@ export function DataView({ app }: { app: AppApi }) {
         {lastReport && <Receipt report={lastReport} />}
       </section>
 
+      {app.undoLabel && (
+        <section className="card sq">
+          <h3>Undo</h3>
+          <p className="cs">Changed your mind about the last data change? Go back to the data you had before it. One step, kept on this device.</p>
+          <button className="btn" disabled={working} onClick={() => void run(app.undoData)}>Undo: {app.undoLabel}</button>
+        </section>
+      )}
+
       <section className="card sq">
         <h3>Sample data by source</h3>
         <p className="cs">Northwind Analytics is a fictional company. Each sample is shaped like that platform's real export and loads through the same importer as your files. Pick one source, or all of them to compare across platforms.</p>

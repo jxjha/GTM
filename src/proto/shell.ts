@@ -25,6 +25,8 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
         <button class="sq" role="tab" data-tab="competitors">Competitors</button>
         <button class="sq" role="tab" data-tab="leads">Leads</button>
       </nav>
+      <button class="ib sq" id="btnUndo" type="button" disabled title="Nothing to undo">Undo</button>
+      <button class="ib sq" id="btnRedo" type="button" disabled title="Nothing to redo">Redo</button>
       <button class="ib sq" id="btnChat" type="button">Chat</button>
     </header>
     <div class="scroll"><div class="canvas">
@@ -186,7 +188,8 @@ export const SHELL = `<div class="scrim" id="scrim"></div>
   <div class="rz" id="rzr" role="separator" aria-orientation="vertical" aria-label="Resize chat panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <div class="zoomv" id="zoomv" hidden><div class="zin sq" role="dialog" aria-modal="true" aria-label="Enlarged chart"><button type="button" class="zx" id="zx" aria-label="Close">×</button><div id="zbody"></div></div></div>
   <aside class="chat sq" id="chat" aria-label="Chat">
-    <div class="ch-head"><div><b>Ask your data</b><span>Your question sets the report. Maths run on this device.</span></div></div>
+    <div class="ch-head"><div><b>Chat</b><span>Ask about your data. Follow-ups keep context, for example "only LinkedIn" or "and last month?".</span></div><button class="ib sq" id="btnClearChat" type="button">Clear</button></div>
+    <p class="ch-demo" role="note">Demo build on dummy sample data. Do not enter real credentials. No key is needed: questions are read on this device. An optional API key in Settings only sends your question text to your chosen provider.</p>
     <div class="thread" id="thread" aria-live="polite"></div>
     <div class="ch-foot">
       <div class="sl2" id="suggLabel">Try asking</div>

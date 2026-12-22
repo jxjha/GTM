@@ -106,8 +106,11 @@ export function GuideView() {
       <p>Engagements add up across platforms. Reach and impressions do not, because the same person can see a post twice. Those stay per platform, always.</p>
       <h3>Tags</h3>
       <p>Tags are added for you from the caption: theme, format, hook, call to action and campaign hashtags. You can add your own tag on any content item in the Content tab. The Tags page ranks every tag across all platforms together, so you can see what kind of post actually works, not just where.</p>
-      <h3>Asking questions</h3>
-      <p>Type a question in the chat, for example "engagement rate by post, last 2 weeks" or "combined clicks, organic only". The report rebuilds itself around the question. You can also use the filter bar directly, and save any view as a report on the left.</p>
+      <h3>Chat</h3>
+      <p>Open Chat and ask in plain language, for example "engagement rate by post, last 2 weeks" or "combined clicks, organic only". The answer shows the takeaway, the key numbers and a small chart, with a button to open the full report. Follow-ups keep context: after a question, "only LinkedIn" and then "and last month?" refine the same report instead of starting again. The starter questions match the data you have loaded, and the conversation is remembered on this device until you clear it.</p>
+      <p>No account or API key is needed. Questions are read on this device by built-in rules, so chat works offline on the sample data. If you add your own API key in Settings, only your question text is sent to your chosen provider to read it. Your numbers, titles and rows never leave this device. The key is optional, stored encrypted in the vault, and never required. Do not enter real account credentials anywhere in this demo.</p>
+      <h3>Undo</h3>
+      <p>Made a change you did not mean? The Undo button at the top steps back, and its label says what it will undo. It covers merging and splitting content, marking posts as different, adding and removing tags, moving leads, plan changes, saved reports and filter or chat changes. Ctrl+Z works too, and Redo steps forward again. Importing files has its own undo in Data and import: one step back to the data you had before.</p>
       <h3>Size and theme</h3>
       <p>If the interface feels small, use the Size control in the sidebar: S, M, L or XL. Your choice is remembered on this device. The theme buttons next to it switch between light, dark and matching your system.</p>
       <h3>Privacy</h3>
