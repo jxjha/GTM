@@ -25,7 +25,7 @@ const ALIASES: [Role, RegExp[]][] = [
   ['duration', [/^duration( sec| seconds)?$/, /^video (duration|length)$/, /^videos? duration$/]],
   ['account', [/^(user posted|youtuber|profile username|owner username|owner full name|author meta name|author name|author username|page name|profile( name)?|account( name| username)?|user name|username|screen name|handle name|channel( name)?)$/]],
   ['network', [/^(network|social network|social media|platform|social platform|network type|profile network)$/]],
-  ['impressions', [/^impressions?$/, /^total impressions$/, /^impressions total$/, /^impressions? count$/, /^organic impressions$/]],
+  ['impressions', [/^impressions?$/, /^total impressions$/, /^impressions total$/, /^impressions? count$/, /^organic impressions$/, /^post impressions$/]],
   ['views', [/^(total )?views$/, /^video views$/, /^views excluding off site video views$/, /^plays$/, /^(video )?(view|play)s? count$/, /^num (views|plays)$/, /^video (view|play) count$/]],
   ['reach', [/^reach$/, /^accounts reached$/, /^unique (impressions|views|viewers|visitors)$/, /^(total |active )?users$/, /^organic reach$/]],
   ['likes', [/^(total )?likes$/, /^reactions$/, /^likes? count$/, /^num likes( type num)?$/, /^likes and reactions$/, /^digg count$/, /^(num )?upvotes$/, /^num upvotes$/, /^favou?rites?( count)?$/, /^reactions? count$/, /^hearts$/]],
@@ -115,6 +115,7 @@ export function parseWhen(v: unknown, dmy = false, ref = new Date()): When | nul
     else { y = ref.getUTCFullYear(); if (Date.UTC(y, m - 1, d) > ref.getTime() + 864e5) y--; } // TikTok writes "December 18"
   }
   if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  if (d > new Date(Date.UTC(y, m, 0)).getUTCDate()) return null; // 31 February is a broken export row, not a date
   return { date: `${y}-${pad(m)}-${pad(d)}`, hour };
 }
 

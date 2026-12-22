@@ -93,6 +93,8 @@ Optional build-time env vars (public ids only, never secrets): `VITE_GOOGLE_CLIE
 
 ## Status and limits
 
-Working: file import for the platforms above, saved reports, planner, competitors, leads, four export formats, no-API questions, bring-your-own-key AI questions, Google and Facebook sign-in code paths.
+Verified by automated tests against export files in the real column layouts (fixtures in `tests/fixtures/`, assertions in `tests/exports.test.ts` and `tests/platform-exports.test.ts`): Meta Business Suite Instagram and Facebook exports, Meta Ads Manager reports (English and German), LinkedIn page analytics (.xls), LinkedIn creator analytics (.xlsx), LinkedIn Campaign Manager (UTF-16), and the YouTube Studio zip (Table data plus Chart data, views counted once, Total rows skipped). Malformed rows are skipped with a note on the import receipt; unrecognised files are skipped with a reason, never guessed.
 
-Honest limits: sign-in needs the owner ids configured and each platform's app review for public use; the Meta connector is tested against a mocked API. Live LinkedIn, TikTok and Webflow connectors are not built (file import works). No weekly email, white-label, client links or anomaly alerts; scheduled reports would need a server, which this design deliberately does not have.
+Not verified live: the Google (YouTube, GA4) and Facebook (Instagram, pages, Meta Ads) sign-in readers and the Meta Ads token connector are tested against mocked API responses only (`tests/connect.test.ts`, `tests/import.test.ts`). No live account has been read end to end yet, and sign-in also needs the owner ids configured and each platform's app review for public use. LinkedIn has no live connector at all: export files only. The same applies to TikTok, X and Webflow.
+
+Also working: saved reports, planner, competitors, leads, four export formats, no-API questions, bring-your-own-key AI questions. No weekly email, white-label, client links or anomaly alerts; scheduled reports would need a server, which this design deliberately does not have.
