@@ -1,22 +1,34 @@
 # GTM Analytics Copilot
 
-A local-first analytics app for go-to-market content. Ask questions about your social, ads and web exports in plain language and get thumbnails, charts and takeaways, **without any server holding your data or credentials**.
+**All your social, ads and web numbers on one page. Ask in plain language, get charts and a takeaway.**
 
-The interface is the approved clickable prototype, ported 1:1 (three panels, saved reports on the left, Ask / Planner / Competitors / Leads in the centre, chat on the right, paged views, resizable panels, light/dark). It opens on the bundled sample data so it is never an empty page; **Data & import** replaces the sample with your own files.
+Live: https://gtm-pi-tan.vercel.app
 
-## Privacy model
+Local-first by design. There is no backend, no account and no analytics. Files are read in your browser, stored in IndexedDB on your device, and every calculation runs in the page. The author never receives your data or your keys.
 
-- Static web app. No backend, no accounts, no analytics. The author never receives data or keys.
-- Imported files are parsed in the browser and stored in IndexedDB. Report names, plan items, lead stages, theme and panel widths are kept in the browser's localStorage. All maths runs in the page.
-- API keys (optional) are encrypted with your passphrase (PBKDF2-SHA256 310k iterations, AES-GCM-256 via WebCrypto) and stored only in your browser.
-- **No-API mode is the default.** Questions are read by built-in rules; takeaways come from templates.
-- **AI mode (opt-in, bring your own key):** Anthropic, OpenAI, Google Gemini or local Ollama. Your browser calls the provider directly and sends **only the question text** to turn it into filters. No rows, titles, numbers or ids leave the device. The model's JSON is validated and anything unknown is dropped (`src/proto/model.ts`).
-- Strict CSP in `index.html`; `connect-src` lists only the supported provider hosts, graph.facebook.com and localhost.
-- Settings → "Delete everything on this device" wipes data, vault, preferences and the localStorage keys above.
+It opens on clearly labelled sample data so it is never an empty page. **Data & import** replaces the sample with your own files or a read-only sign-in.
 
-## Sign in instead of exporting
+## What it does
 
-**Continue with Google** reads your YouTube channel and GA4. **Continue with Facebook** reads Instagram, Facebook pages and Meta Ads. Both are read-only and run in the browser: there is no server and no stored token. The site owner switches them on once with two public ids; see [SETUP-SIGN-IN.md](SETUP-SIGN-IN.md). LinkedIn, TikTok and X stay file import.
+- **Ask.** "Engagement rate by post, last 2 weeks" sets the report: KPI tiles with change against the previous period, trend and bar charts, best time to post, format mix, hashtags, organic vs paid, platforms side by side, and an all-posts table. Missing metrics show n/a, never 0.
+- **Planner.** Themes scored from what actually performed, with an expected range for a draft idea. A range, not a single made-up number.
+- **Competitors.** Your themes against competitor posts from public data. Competitor figures are labelled as estimates everywhere they appear.
+- **Leads.** Leads tied to the content that created them, on a stage board.
+- **Saved reports** in the left panel, stored on this device. Export PDF, Excel, interactive HTML or CSV, with the pages, table and columns you pick.
+- **Sign in instead of exporting.** Continue with Google reads YouTube and GA4. Continue with Facebook reads Instagram, Facebook pages and Meta Ads. Read-only, in the browser, token forgotten after the read. The site owner switches them on once with two public ids; see [SETUP-SIGN-IN.md](SETUP-SIGN-IN.md). LinkedIn, TikTok and X stay file import.
+
+## Privacy: what leaves this device
+
+| Mode | What leaves |
+| --- | --- |
+| Default (no API, no sign-in) | Nothing. The app only loads itself and the bundled sample. |
+| AI mode (opt-in, your own key) | Only your question text, sent by your browser straight to the provider you chose, to turn it into filters. No rows, titles, numbers or ids. The reply is validated and anything unknown is dropped. |
+| Google / Facebook sign-in (opt-in) | Your browser talks to Google or Meta with a read-only token that lives in memory for that read, then is dropped. Their sign-in scripts load only when you click Continue. |
+| Meta Ads token (optional) | Sent only to graph.facebook.com. Stored only if you ask, encrypted in the vault. |
+
+Keys you save are encrypted with your passphrase (PBKDF2-SHA256, 310k iterations, AES-GCM-256 via WebCrypto) and kept only in this browser. Settings, then "Delete everything on this device", wipes data, vault, saved reports, plans and preferences.
+
+A strict Content Security Policy in `index.html` allows only the hosts above, plus a local Ollama. There is no server to hold a copy of anything.
 
 ## What you can import
 
@@ -43,47 +55,44 @@ A metric a file does not have shows **n/a**, never 0. Fixtures for every row abo
 
 ## First visit, no account
 
-Open the URL: a welcome card offers to read your exports (with where-to-find steps per platform) or to explore the sample first. After a drop it shows a receipt per file: platform, posts, dates, metrics found, what is missing (n/a) and what it unlocks. No sign-in, no key, no cookie banner. Nothing is uploaded.
-
-## What the report shows
-
-- KPI tiles with change against the previous equal-length period and a daily sparkline; a dashed previous-period overlay on the trend chart; panels or one indexed overlay.
-- "Your median" reference lines, vs-median badges, and a percentile against your own history (20+ posts).
-- Insights: best time to post (weekday × hour, cells under 3 posts greyed), format mix, hashtag/keyword table, organic vs paid.
-- Platforms side by side with sparklines (totals leave out reach), and an All posts table with keyword filter, sort by any metric, totals row.
-- Click a bar, row or dot to highlight it on every chart; enlarge any chart or table; sort-by dropdown.
-- Export PDF, Excel, interactive HTML (choose the pages) or CSV (choose table and columns).
-- Planner with notes per idea; competitor side by side (labelled estimates); empty states with templates for competitors and leads.
+Open the URL: a welcome card offers sign-in, your exports (with where-to-find steps per platform), or the sample first. After a drop it shows a receipt per file: platform, posts, dates, metrics found, what is missing (n/a) and what it unlocks. If one file in a batch is broken, the rest still import and the receipt says which one failed.
 
 ## Honest metrics
 
 - Rates are recomputed from summed numerators and denominators, never averaged.
-- Reach and impressions can't be de-duplicated across platforms, so they are never summed in the combined view (the page says so and falls back to per platform).
-- Competitor figures are labelled as estimates. The planner shows a range, not a single made-up number.
+- Reach and impressions cannot be de-duplicated across platforms, so they are never summed in the combined view. The page says so and falls back to per platform.
+- Competitor figures are estimates. The planner shows a range.
+- Import limits exist so a damaged file cannot freeze the tab: 64 MB per file, 500 files per zip, 256 MB expanded. Real exports sit far below these.
 
-## Develop
+## Architecture
+
+Static Vite + React + TypeScript app. No server functions, no database, no proxy.
+
+| Path | What |
+| --- | --- |
+| `src/proto/shell.ts`, `src/styles/app.css` | Interface markup and stylesheet (brand guide in `docs/BRAND.md`) |
+| `src/proto/engine.ts` | Report behaviour: charts, filters, paging, saved reports, export, planner, leads |
+| `src/proto/adapter.ts` | Unified dataset to the shape the interface reads |
+| `src/proto/model.ts` | Optional model reader: question text in, validated filters out |
+| `src/llm/providers.ts` | Bring-your-own-key providers (Anthropic, OpenAI, Gemini, local Ollama), timeouts, error redaction |
+| `src/connectors/` | Google, Facebook and Meta Ads read-only sign-ins; tokens stay in memory, host allowlists on every request |
+| `src/data/` | Importers (CSV, Excel, legacy .xls, JSON, NDJSON, Parquet, zip, .gz), normalisation, IndexedDB store |
+| `src/core/vault.ts` | Encrypted key vault |
+| `src/ui/` | Shell wrapper, welcome and receipts, Data and Settings sheets |
+
+## Run it
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # import, adapter, vault, model-guardrail and Meta connector tests
+npm test           # import, adapter, vault, model guardrail, connector and hardening tests
 npm run build      # typecheck + production build into dist/
 ```
 
-## Layout
+Optional build-time env vars (public ids only, never secrets): `VITE_GOOGLE_CLIENT_ID`, `VITE_META_APP_ID`. See `.env.example` and [SETUP-SIGN-IN.md](SETUP-SIGN-IN.md).
 
-| Path | What |
-| --- | --- |
-| `src/proto/shell.ts`, `src/styles/app.css` | The prototype's markup and stylesheet |
-| `src/proto/engine.ts` | The prototype's behaviour (charts, filters, paging, reports, export, planner, leads), driven by your data |
-| `src/proto/adapter.ts` | Unified dataset to the shape the interface reads |
-| `src/proto/model.ts` | Optional model reader (question text in, validated filters out) |
-| `src/data/exports.ts` | Real platform exports: header synonyms, platform detection, number/date parsing |
-| `src/data/normalize.ts`, `tables.ts`, `xls.ts`, `zip.ts` | Files (CSV, xlsx, legacy .xls, zip) to the unified schema |
-| `src/core/vault.ts`, `themes.ts`, `types.ts` | Encrypted secrets, theme vocabulary, schema |
-| `src/connectors/meta.ts` | Meta Ads with your own `ads_read` token |
-| `src/ui/` | Shell wrapper, welcome and receipts, Data and Settings sheets |
+## Status and limits
 
-## Not yet built
+Working: file import for the platforms above, saved reports, planner, competitors, leads, four export formats, no-API questions, bring-your-own-key AI questions, Google and Facebook sign-in code paths.
 
-Live LinkedIn / TikTok / Webflow connectors (file import works), weekly summary email, white-label, client links, anomaly alerts. The Meta connector has only been tested against a mocked API. Scheduled report emails (need a server).
+Honest limits: sign-in needs the owner ids configured and each platform's app review for public use; the Meta connector is tested against a mocked API. Live LinkedIn, TikTok and Webflow connectors are not built (file import works). No weekly email, white-label, client links or anomaly alerts; scheduled reports would need a server, which this design deliberately does not have.

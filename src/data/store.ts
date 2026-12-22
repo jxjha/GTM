@@ -20,7 +20,14 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
       db.close();
       res(r.result);
     };
-    t.onerror = () => rej(t.error);
+    t.onerror = () => {
+      db.close();
+      rej(t.error ?? new Error('Browser storage failed. Private windows may block it.'));
+    };
+    t.onabort = () => {
+      db.close();
+      rej(t.error ?? new Error('Browser storage was interrupted, so nothing was saved.'));
+    };
   });
 }
 

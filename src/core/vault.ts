@@ -45,11 +45,24 @@ export class WrongPassphraseError extends Error {
   }
 }
 
+/** Upper bound so a damaged or tampered blob cannot make unlock hang on a huge PBKDF2 count. */
+export const MAX_PBKDF2_ITERATIONS = 2_000_000;
+
 export async function openVault(blob: VaultBlob, passphrase: string): Promise<Secrets> {
   try {
-    const key = await deriveKey(passphrase, unb64(blob.salt), blob.iter);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) as BufferSource }, key, unb64(blob.ct) as BufferSource);
-    return JSON.parse(dec.decode(pt)) as Secrets;
+    // Validate the stored shape before doing any work: the blob is local, but it can be
+    // corrupted or edited, and neither should turn unlock into a hang or a surprise type.
+    if (!blob || blob.v !== 1 || !Number.isInteger(blob.iter) || blob.iter < 1 || blob.iter > MAX_PBKDF2_ITERATIONS) throw new Error('bad vault');
+    const salt = unb64(blob.salt);
+    const iv = unb64(blob.iv);
+    if (salt.length < 8 || salt.length > 64 || iv.length !== 12) throw new Error('bad vault');
+    const key = await deriveKey(passphrase, salt, blob.iter);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, unb64(blob.ct) as BufferSource);
+    const parsed: unknown = JSON.parse(dec.decode(pt));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('bad vault');
+    const secrets: Secrets = {};
+    for (const [k, v] of Object.entries(parsed)) if (typeof v === 'string') secrets[k] = v;
+    return secrets;
   } catch {
     throw new WrongPassphraseError();
   }

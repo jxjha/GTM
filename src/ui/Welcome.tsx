@@ -52,7 +52,7 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
           <div className={`drop sq ${over ? 'over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); void read([...e.dataTransfer.files]); }}>
-            <p style={{ margin: '0 0 10px' }}>{working ? <><i className="spinner" /> Reading on this device…</> : ok ? 'Add more files' : 'Drop CSV, Excel, JSON, Parquet or .zip exports here'}</p>
+            <p style={{ margin: '0 0 10px' }} aria-live="polite">{working ? <><i className="spinner" /> Reading on this device…</> : ok ? 'Add more files' : 'Drop CSV, Excel, JSON, Parquet or .zip exports here'}</p>
             <div className="row" style={{ justifyContent: 'center' }}>
               <button className={ok ? 'btn' : 'btn pri'} onClick={() => input.current?.click()} disabled={working}>Choose files</button>
               {ok ? <button className="btn pri" onClick={done}>Open my dashboard</button> : <button className="btn" onClick={done} disabled={working}>Explore the sample first</button>}
@@ -68,7 +68,7 @@ export function Welcome({ app, onClose }: { app: AppApi; onClose: () => void }) 
               <SourceGuide />
             </>
           )}
-          <p className="small muted wpriv">🔒 Files and sign-ins never leave this browser. Nothing is uploaded, and there is no server that could keep a copy. Delete everything any time in Data &amp; import.</p>
+          <p className="small muted wpriv">Files never leave this browser. Sign-ins go straight to Google or Meta and are forgotten after the read. Nothing is uploaded, and there is no server that could keep a copy. Delete everything any time in Data &amp; import.</p>
         </div>
       </div>
     </div>

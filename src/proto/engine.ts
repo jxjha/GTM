@@ -576,7 +576,7 @@ function nudge(theme, plat){
   let t = me===null ? `You haven't posted ${theme.toLowerCase()} content on ${PLAT[plat]} yet, so this range is a wide guess.` : me >= best.er*.9 ? `${theme} is one of your strongest themes on ${PLAT[plat]}.` : `${best.theme} did better on ${PLAT[plat]} (${pv(best.er)}). Consider giving this idea that angle.`;
   return t + ` Your best format there is ${fmtName(bf[0]).toLowerCase()} (${pv(bf[1])} on average).`;
 }
-const plans = (() => { try { const r = JSON.parse(localStorage.getItem('gtm-plans-v1')); if (Array.isArray(r)) return r; } catch(e){} return OPTS.sample ? [
+const plans = (() => { try { const r = JSON.parse(localStorage.getItem('gtm-plans-v1')); if (Array.isArray(r)) return r.filter(p => p && typeof p.t === 'string' && typeof p.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.d)).map(p => ({theme:'', plat:PLATS[0] || 'linkedin', st:'Idea', ...p})); } catch(e){} return OPTS.sample ? [
   {t:'Customer story: Helios GmbH', theme:'Customer story', plat:'linkedin', d:'2026-12-21', st:'Drafting'},
   {t:'Build week recap', theme:'Behind the scenes', plat:'instagram', d:'2026-12-23', st:'Idea'},
   {t:'Year in GTM metrics (article)', theme:'Thought leadership', plat:'linkedin', d:'2026-12-27', st:'Idea'}] : []; })();
@@ -694,7 +694,7 @@ function seedReports(){ return [
   {id:uid(), name:'December content plan', s:base({tab:'planner'})},
   {id:uid(), name:'Competitor gaps', s:base({tab:'competitors'})},
   {id:uid(), name:'Lead sources', s:base({tab:'leads'})}]; }
-function loadReports(){ try { const r = JSON.parse(localStorage.getItem('gtm-reports-v3')); if (Array.isArray(r) && r.length) return r.map(x => ({...x, s:{sortBy:null, ...x.s}})); } catch(e){} return seedReports(); }
+function loadReports(){ try { const r = JSON.parse(localStorage.getItem('gtm-reports-v3')); if (Array.isArray(r) && r.length){ const ok = r.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && x.s && typeof x.s === 'object').map(x => ({...x, s:base({sortBy:null, ...x.s})})); if (ok.length) return ok; } } catch(e){} return seedReports(); }
 function persist(){ try { localStorage.setItem('gtm-reports-v3', JSON.stringify(reports)); } catch(e){} }
 let reports = loadReports(), activeId = reports[0].id;
 const cur = () => reports.find(r => r.id === activeId) || reports[0];
@@ -744,7 +744,7 @@ function greet(){ bubble('a', 'Hi. Ask me about your ' + PLATS.map(p => PLAT[p])
 function resetChat(){ $('#thread').innerHTML = ''; greet(); setSuggest(SUGG0, 'Try asking'); $('#q').value = ''; }
 function bubble(cls, html){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; $('#thread').appendChild(d); $('#thread').scrollTop = 1e9; return d; }
 function filterText(){
-  const p = [S.metrics.map(m => METRICS[m]).join(' + '), `last ${S.days} days`, S.plats.size===4 ? 'all platforms' : [...S.plats].map(x => PLAT[x]).join(', '), S.channel==='all' ? 'organic + paid' : S.channel];
+  const p = [S.metrics.map(m => METRICS[m]).join(' + '), `last ${S.days} days`, S.plats.size===PLATS.length ? 'all platforms' : [...S.plats].map(x => PLAT[x]).join(', '), S.channel==='all' ? 'organic + paid' : S.channel];
   if (S.media.size < 3) p.push([...S.media].map(x => MEDIA[x].toLowerCase()).join(' + ') + ' only');
   p.push(S.view==='per' ? 'per platform' : 'combined'); if (S.sort==='asc') p.push('least to most'); return p.join(' · ');
 }
@@ -760,15 +760,20 @@ function followUps(){
   return f.slice(0, 6);
 }
 function setSuggest(list, label){ $('#suggLabel').textContent = label; $('#sugg').innerHTML = list.map(s => `<button class="chip sq" type="button">${esc(s)}</button>`).join(''); }
+let asking = false;
 async function ask(q){
-  q = (q || '').trim(); if (!q) return;
+  q = (q || '').trim(); if (!q || asking) return;
+  asking = true; const sendBtn = document.querySelector('#askForm .send'); if (sendBtn) sendBtn.disabled = true;
+  try { await askInner(q); } finally { asking = false; if (sendBtn) sendBtn.disabled = false; }
+}
+async function askInner(q){
   bubble('u', esc(q));
-  const t0 = performance.now(); let usedModel = false;
-  if (OPTS.readWithModel){ try { const p = await OPTS.readWithModel(q, MAXDAYS); if (p && Object.keys(p).length){ if (p.metrics) S.metrics = p.metrics; if (p.days) S.days = p.days; if (p.plats) S.plats = new Set(p.plats.filter(x => PLATS.includes(x))); if (!S.plats.size) S.plats = new Set(PLATS); if (p.media) S.media = new Set(p.media); if (p.channel) S.channel = p.channel; if (p.view) S.view = p.view; if (p.sort) S.sort = p.sort; S.sel.clear(); usedModel = true; } } catch(e){ /* falls back to the built-in reader */ } }
+  const t0 = performance.now(); let usedModel = false, modelFailed = false;
+  if (OPTS.readWithModel){ try { const p = await OPTS.readWithModel(q, MAXDAYS); if (p && Object.keys(p).length){ if (p.metrics) S.metrics = p.metrics; if (p.days) S.days = p.days; if (p.plats) S.plats = new Set(p.plats.filter(x => PLATS.includes(x))); if (!S.plats.size) S.plats = new Set(PLATS); if (p.media) S.media = new Set(p.media); if (p.channel) S.channel = p.channel; if (p.view) S.view = p.view; if (p.sort) S.sort = p.sort; S.sel.clear(); usedModel = true; } } catch(e){ modelFailed = true; /* falls back to the built-in reader, and says so below */ } }
   if (!usedModel) readQuestion(q);
   location.hash = 'ask'; go();
   const ms = Math.max(1, Math.round(performance.now() - t0));
-  bubble('a', `<div class="steps sq"><div class="step"><i>✓</i><div>${usedModel ? 'Read your question (your model)' : 'Read your question'}<br><span>${esc(filterText())}</span></div></div><div class="step"><i>✓</i><div>Ran on this device<br><span>${scoped().length} rows · ${ms} ms · ${usedModel ? 'only your question text left this device' : 'no data left this device'}</span></div></div></div>${$('#note').hidden ? '' : '<p style="color:var(--warn);margin:0 0 8px">' + esc($('#note').textContent) + '</p>'}<div>${$('#take').innerHTML}</div>`);
+  bubble('a', `<div class="steps sq"><div class="step"><i>✓</i><div>${usedModel ? 'Read your question (your model)' : 'Read your question'}<br><span>${esc(filterText())}</span></div></div><div class="step"><i>✓</i><div>Ran on this device<br><span>${scoped().length} rows · ${ms} ms · ${usedModel ? 'only your question text left this device' : modelFailed ? 'your model did not answer, so the built-in reader was used and no data left this device' : 'no data left this device'}</span></div></div></div>${$('#note').hidden ? '' : '<p style="color:var(--warn);margin:0 0 8px">' + esc($('#note').textContent) + '</p>'}<div>${$('#take').innerHTML}</div>`);
   setSuggest(followUps(), 'Refine this report');
   if (innerWidth <= 1180) setTimeout(closeDrawers, 900);
 }
@@ -893,7 +898,7 @@ function expCSV(){
   const mod = exportModel(true), t = mod.tables[XS.tbl] || mod.tables[0]; if (!t) { toast('Nothing to export'); return; }
   const keep = t.cols.map((c, i) => !XS.cols || XS.cols.has(c.h) ? i : -1).filter(i => i >= 0);
   if (!keep.length){ toast('Pick at least one column'); return; }
-  const q = v => { const s = typeof v === 'number' ? (Number.isFinite(v) ? String(Math.round(v*1e6)/1e6) : '') : String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = v => { let s = typeof v === 'number' ? (Number.isFinite(v) ? String(Math.round(v*1e6)/1e6) : '') : String(v == null ? '' : v); if (typeof v !== 'number' && /^[=+@\t\r-]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const out = [keep.map(i => q(t.cols[i].h)).join(','), ...t.rows.map(r => keep.map(i => q(r[i])).join(','))].join('\r\n');
   dl(new Blob(['\ufeff' + out], {type:'text/csv;charset=utf-8'}), fileBase() + '-' + t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv');
 }
@@ -960,6 +965,7 @@ addEventListener('click', e => {
   wire($('#rzl'), 'l', 1, 170, 420); wire($('#rzr'), 'r', -1, 280, 640); apply();
 })();
 
+{ const d = new Date(Date.now() + 7*864e5); const el = $('#iDate'); if (el) el.value = d.toISOString().slice(0,10); }
 readQuestion(DEFAULT_Q); if (!HAS_IMPR) S.metrics = ['engagements']; go();
 greet();
 ask(DEFAULT_Q);

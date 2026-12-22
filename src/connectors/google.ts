@@ -2,7 +2,7 @@
  * "Continue with Google": YouTube channel (videos and subscribers) and Google Analytics 4 (pages), read-only.
  * Uses Google Identity Services' token client, which signs in from the browser alone: no server, no client secret.
  */
-import { bearerGet, daysAgo, isoDay, loadScript, table, type ConnectResult, type Get } from './oauth';
+import { bearerGet, daysAgo, isoDay, loadScript, table, timeoutSignal, type ConnectResult, type Get } from './oauth';
 
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
@@ -113,8 +113,8 @@ export async function connectGoogle(clientId: string, days = 90, fetchImpl: type
   const { token, scopes } = await googleSignIn(clientId);
   const get = bearerGet(token, HOSTS, fetchImpl);
   const post = async (url: string, body: unknown) => {
-    if (!HOSTS.includes(new URL(url).hostname)) throw new Error('Refused to send your sign-in to another site.');
-    const res = await fetchImpl(url, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const u = new URL(url); if (u.protocol !== 'https:' || !HOSTS.includes(u.hostname)) throw new Error('Refused to send your sign-in to another site.');
+    const res = await fetchImpl(url, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', signal: timeoutSignal() });
     const b = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
     if (!res.ok || b.error) throw new Error((b.error?.message ?? `request failed (${res.status})`).slice(0, 180));
     return b;

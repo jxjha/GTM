@@ -38,7 +38,8 @@ export async function fetchMetaAds(o: MetaOptions): Promise<RawTable> {
   let url: string | undefined = `${GRAPH}/act_${id}/insights?${params}`;
   const rows: Record<string, unknown>[] = [];
   for (let page = 0; url && page < (o.maxPages ?? 20); page++) {
-    const res: Response = await f(url, { headers: { authorization: `Bearer ${o.token.trim()}` }, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(new Error('Meta took too long to answer. Try again.')), 30_000);
+    const res: Response = await f(url, { headers: { authorization: `Bearer ${o.token.trim()}` }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }).finally(() => clearTimeout(timer));
     const body = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown>[]; paging?: { next?: string }; error?: { message?: string; code?: number } };
     if (!res.ok || body.error) {
       const code = body.error?.code;
@@ -53,7 +54,7 @@ export async function fetchMetaAds(o: MetaOptions): Promise<RawTable> {
     }
     const next: string | undefined = body.paging?.next;
     // never follow a pagination link to another host: it would carry the token with it
-    url = next && new URL(next).hostname === HOST ? next : undefined;
+    url = next && new URL(next).protocol === 'https:' && new URL(next).hostname === HOST ? next : undefined;
   }
   return { name: `Meta Ads act_${id}`, columns: ['ad_id', 'campaign_name', 'adset_name', 'date_start', 'media_type', 'impressions', 'reach', 'clicks', 'inline_link_clicks', 'spend', 'actions', 'video_views', 'currency'], rows };
 }

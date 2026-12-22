@@ -49,7 +49,7 @@ export function SettingsView({ app }: { app: AppApi }) {
               </div>
             </div>
             <p className="small muted" style={{ margin: '0 0 6px' }}>
-              In AI mode your browser talks directly to <b>{meta.endpoint}</b>. Your question text is sent to interpret it; for takeaways, only aggregated numbers are sent (never rows, post titles or links).
+              In AI mode your browser talks directly to <b>{meta.endpoint}</b> and sends only your question text, to turn it into filters. Rows, post titles, numbers and links never leave this device. Takeaways are still written on this device.
             </p>
           </div>
         )}
@@ -98,8 +98,9 @@ export function SettingsView({ app }: { app: AppApi }) {
         <h3>Privacy</h3>
         <ul className="small muted" style={{ margin: '6px 0 12px', paddingLeft: 18 }}>
           <li>No account, no server, no analytics. This app is static files; the author never receives your data or keys.</li>
-          <li>Data is stored in this browser (IndexedDB) and queried locally with DuckDB in WebAssembly.</li>
-          <li>With AI off, the app makes no network requests besides loading itself.</li>
+          <li>Data is stored in this browser (IndexedDB) and every calculation runs in this page.</li>
+          <li>With AI off and no sign-in, the app makes no network requests besides loading itself and the bundled sample.</li>
+          <li>Sign-in scripts from Google or Facebook load only when you click Continue, never on page load.</li>
         </ul>
         <button className="btn danger" onClick={() => { if (confirm('Delete everything stored by this app in this browser (data, encrypted keys, settings)?')) void app.wipeAll(); }}>Delete everything on this device</button>
       </section>

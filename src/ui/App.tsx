@@ -31,7 +31,12 @@ export function App() {
     return mountProto(root.current, {
       data, sample: app.isSample, platLabels: PLAT_LABELS, order: PLAT_ORDER,
       onData: () => setSheet('data'), onSettings: () => setSheet('settings'),
-      readWithModel: async (q, maxDays) => (provider.current ? readWithModel(provider.current, q, maxDays) : null),
+      readWithModel: async (q, maxDays) => {
+        if (!provider.current) return null;
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(new Error('The model took too long to answer.')), 20_000);
+        try { return await readWithModel(provider.current, q, maxDays, ctl.signal); } finally { clearTimeout(timer); }
+      },
     });
     // re-mount only when the data itself changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,7 +53,7 @@ export function App() {
   }, [sheet, welcome]);
 
   if (app.bootError) return <div className="boot"><h2>Couldn't start</h2><p>{app.bootError}</p><p>This app needs a modern browser with IndexedDB (private windows may block storage).</p></div>;
-  if (!app.ready) return <div className="boot"><p>Loading sample data…</p></div>;
+  if (!app.ready) return <div className="boot" role="status"><div><b>GTM Analytics Copilot</b><p>Loading your data from this device…</p></div></div>;
 
   return (
     <>
@@ -57,7 +62,7 @@ export function App() {
       {sheet && (
         <div className="sheet-scrim" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
           <div className="sheet sq" role="dialog" aria-modal="true" aria-label={sheet === 'data' ? 'Data' : 'Settings'}>
-            <button className="sheet-x" aria-label="Close" onClick={() => setSheet(null)}>×</button>
+            <button className="sheet-x" aria-label="Close" autoFocus onClick={() => setSheet(null)}>×</button>
             <div className="mod">{sheet === 'data' ? <DataView app={app} /> : <SettingsView app={app} />}</div>
           </div>
         </div>

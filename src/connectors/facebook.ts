@@ -34,7 +34,7 @@ async function all<T>(get: Get, url: string, max = 3): Promise<T[]> {
   for (let i = 0; next && i < max; i++) {
     const r = (await get(next)) as Paged<T>;
     out.push(...(r.data ?? []));
-    next = r.paging?.next && new URL(r.paging.next).hostname === 'graph.facebook.com' ? r.paging.next : undefined;
+    next = r.paging?.next && new URL(r.paging.next).protocol === 'https:' && new URL(r.paging.next).hostname === 'graph.facebook.com' ? r.paging.next : undefined;
   }
   return out;
 }

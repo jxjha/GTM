@@ -3,12 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data: https://graph.facebook.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'" />
-    <link rel="icon" href="data:," />
+    <meta name="description" content="Ask questions about your social, ads and web exports. Local-first: files are read in your browser and never uploaded." />
+    <meta name="theme-color" content="#FBFBFD" />
+    <meta name="referrer" content="no-referrer" />
+    <!--
+      Strict CSP. The only third-party hosts are the ones a feature needs, and each is contacted
+      only after the person opts in: Google/Facebook sign-in SDKs and APIs, graph.facebook.com,
+      the bring-your-own-key model providers, and a local Ollama. Sign-in SDK scripts load lazily
+      on click (src/connectors/oauth.ts), never on page load.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://connect.facebook.net; frame-src https://accounts.google.com https://www.facebook.com https://staticxx.facebook.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.facebook.com; connect-src 'self' blob: data: https://graph.facebook.com https://www.googleapis.com https://youtubeanalytics.googleapis.com https://analyticsadmin.googleapis.com https://analyticsdata.googleapis.com https://accounts.google.com https://www.facebook.com https://staticxx.facebook.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235B5BD6'/%3E%3Ctext x='16' y='22' font-family='system-ui,sans-serif' font-size='16' font-weight='600' fill='white' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
     <title>GTM Analytics Copilot</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript><p style="font-family:system-ui,sans-serif;padding:24px">GTM Analytics Copilot runs entirely in your browser, so it needs JavaScript. Nothing is uploaded either way.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

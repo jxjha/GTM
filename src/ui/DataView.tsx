@@ -49,7 +49,7 @@ export function DataView({ app }: { app: AppApi }) {
         <div className={`drop sq ${over ? 'over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files]; if (f.length) void run(() => app.importFiles(f)); }}>
-          <p style={{ margin: '0 0 10px' }}>{working ? <><i className="spinner" /> Reading…</> : 'Drop files here'}</p>
+          <p style={{ margin: '0 0 10px' }} aria-live="polite">{working ? <><i className="spinner" /> Reading…</> : 'Drop files here'}</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <button className="btn pri" onClick={() => input.current?.click()} disabled={working}>Choose files</button>
             <button className="btn" onClick={() => void run(app.loadSample)} disabled={working}>Load sample workbook</button>
@@ -68,10 +68,10 @@ export function DataView({ app }: { app: AppApi }) {
       </section>
 
       <section className="card sq">
-        <h3>What's on this device</h3>
+        <h3>What is on this device</h3>
         {dataset.metrics.length === 0 ? <p className="muted small">Nothing imported yet.</p> : (
           <>
-            <p className="cs">{dataset.content.length} posts · {(dataset.competitors ?? []).length} competitor posts · {(dataset.leads ?? []).length} leads · {dataset.metrics.length.toLocaleString()} daily rows · {dates[0]} to {dates[dates.length - 1]}</p>
+            <p className="cs">{app.isSample ? 'Sample data: ' : ''}{dataset.content.length} posts · {(dataset.competitors ?? []).length} competitor posts · {(dataset.leads ?? []).length} leads · {dataset.metrics.length.toLocaleString()} daily rows · {dates[0]} to {dates[dates.length - 1]}</p>
             <div className="row">
               {byPlatform.map(([p, n]) => <span className="chip sq" key={p}><i className="dot" style={{ background: platformColor(p) }} />{PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL] ?? p} · {n}</span>)}
             </div>

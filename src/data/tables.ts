@@ -117,8 +117,14 @@ function htmlTable(text: string): Cell[][] {
 const stem = (n: string) => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
 /** Read any supported file from its bytes. Kept free of browser APIs so it runs in tests too. */
-export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: SheetReader): Promise<RawTable[]> {
-  if (isGzip(bytes)) return parseBytes(fileName.replace(/\.gz$/i, ''), await gunzip(bytes), readXlsx);
+/** One dropped file. Real platform exports sit far below this; it only stops accidents and abuse. */
+export const MAX_FILE_BYTES = 64 * 1024 * 1024;
+/** zip inside zip inside .gz and so on: a couple of layers is plenty for a real export. */
+export const MAX_NESTING = 3;
+
+export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: SheetReader, depth = 0): Promise<RawTable[]> {
+  if (depth > MAX_NESTING) throw new Error(`${fileName}: archives nested too deeply. Unzip it once and drop the files inside.`);
+  if (isGzip(bytes)) return parseBytes(fileName.replace(/\.gz$/i, ''), await gunzip(bytes), readXlsx, depth + 1);
   const base = stem(fileName);
   const tag = (ts: RawTable[], file = fileName) => ts.map((t) => ({ ...t, file }));
   if (isZip(bytes) && !/\.xlsx$/i.test(fileName)) {
@@ -126,7 +132,7 @@ export async function parseBytes(fileName: string, bytes: Uint8Array, readXlsx: 
     const out: RawTable[] = [];
     for (const e of await unzip(bytes)) {
       if (!/\.(csv|tsv|txt|xlsx|xls|json|jsonl|ndjson|parquet)(\.gz)?$/i.test(e.name)) continue;
-      out.push(...(await parseBytes(`${base}/${e.name}`, e.data, readXlsx)).map((t) => ({ ...t, name: `${base} · ${stem(e.name)}`, file: `${fileName}/${e.name}` })));
+      out.push(...(await parseBytes(`${base}/${e.name}`, e.data, readXlsx, depth + 1)).map((t) => ({ ...t, name: `${base} · ${stem(e.name)}`, file: `${fileName}/${e.name}` })));
     }
     if (!out.length) throw new Error(`${fileName}: no CSV or Excel files inside this zip.`);
     return out;
@@ -152,6 +158,7 @@ export const ACCEPTED = /\.(csv|tsv|txt|xlsx|xls|zip|json|jsonl|ndjson|parquet|g
 /** Browser entry: dynamic import keeps the xlsx reader out of the initial bundle. */
 export async function parseFile(file: File): Promise<RawTable[]> {
   if (!ACCEPTED.test(file.name)) throw new Error(`${file.name}: use a CSV, Excel, JSON, NDJSON, Parquet or .zip/.gz export.`);
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit here is 64 MB per file; export a smaller date range.`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   return parseBytes(file.name, bytes, async (b) => {
     const mod = await import('read-excel-file/browser');

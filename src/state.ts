@@ -18,7 +18,7 @@ export interface Prefs {
 const DEFAULT_PREFS: Prefs = { useAi: false, provider: { id: 'anthropic', model: PROVIDERS[0].defaultModel } };
 
 /** Browser keys the interface keeps on this device besides IndexedDB; wiped together with everything else. */
-const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w', 'gtm-welcomed'];
+const LOCAL_KEYS = ['gtm-reports-v3', 'gtm-plans-v1', 'gtm-leadstage-v1', 'gtm-theme', 'gtm-w', 'gtm-welcomed', 'gtm-oauth-ids'];
 
 export function useApp() {
   const [ready, setReady] = useState(false);
@@ -40,7 +40,7 @@ export function useApp() {
   const setPrefs = useCallback((p: Partial<Prefs>) => {
     setPrefsState((cur) => {
       const next = { ...cur, ...p };
-      void kv.set(KEYS.prefs, next);
+      void kv.set(KEYS.prefs, next).catch(() => undefined); // a storage failure must not break the settings screen
       return next;
     });
   }, []);
@@ -75,8 +75,13 @@ export function useApp() {
 
   const importFiles = useCallback(
     async (files: File[]) => {
-      const tables = (await Promise.all(files.map(parseFile))).flat();
+      // read files one by one in parallel, but keep the good ones when a single file is broken
+      const settled = await Promise.allSettled(files.map(parseFile));
+      const tables = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      const failed = settled.flatMap((r) => (r.status === 'rejected' ? [r.reason instanceof Error ? r.reason.message : String(r.reason)] : []));
+      if (!tables.length && failed.length) throw new Error(failed.join(' '));
       const { dataset: ds, report } = buildDataset(tables);
+      if (failed.length) report.warnings.push(`Could not read ${failed.length} file${failed.length > 1 ? 's' : ''}. ${failed.join(' ')}`);
       // importing replaces the sample; further imports add to what you already brought
       const merged = isSample ? ds : mergeDatasets(datasetRef.current, ds);
       await kv.set(KEYS.dataset, merged);

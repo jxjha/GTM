@@ -9,9 +9,28 @@ type Rec = Record<string, unknown>;
 export const isGzip = (b: Uint8Array) => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
 export const isParquet = (b: Uint8Array) => b.length > 8 && b[0] === 0x50 && b[1] === 0x41 && b[2] === 0x52 && b[3] === 0x31;
 
+/** Same ceiling as zip imports: a .gz export should never expand without bound in the tab. */
+export const MAX_GUNZIP_BYTES = 256 * 1024 * 1024;
+
 export async function gunzip(b: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_GUNZIP_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('This .gz file expands to more than 256 MB. Export a smaller range.');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
 }
 
 const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date);
